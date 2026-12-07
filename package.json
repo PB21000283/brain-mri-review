@@ -1,0 +1,14 @@
+{
+  "name": "brain-mri-review-portal",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "python3 scripts/serve.py",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": { "@supabase/supabase-js": "2.120.0" },
+  "devDependencies": { "esbuild": "0.28.2", "@electric-sql/pglite": "0.3.14" }
+}

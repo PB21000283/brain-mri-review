@@ -1,0 +1,137 @@
+import { TASKS,FIELDS,emptyPayload,validate,escapeHTML as h,filterQuestions,exportCSV,statusOf } from './core.js';
+import { Backend,DemoBackend } from './api.js';
+const $=id=>document.getElementById(id);
+const state={questions:[],reviews:{},filtered:[],current:null,dirty:false,busy:false,filters:{task:'',status:'',search:''},imageToken:0,imageUrls:new Map(),zoom:100,overview:null};
+let api,config,toastTimer;
+const statusLabels={todo:'待评价',draft:'草稿',submitted:'已提交'};
+function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
+function errorText(error){
+  const message=String(error?.message||'操作失败');
+  if(message.includes('REVIEW_CONFLICT'))return '此题已在其他窗口更新。当前填写内容仍保留，请先复制备注，再刷新页面核对最新版本。';
+  if(/Invalid login credentials/i.test(message))return '账号或密码不正确。';
+  if(/fetch|network|timeout/i.test(message))return '连接失败，内容尚未保存。请检查网络后重试。';
+  return message;
+}
+function current(){return state.questions.find(q=>q.question_id===state.current);}
+function canLeave(){return !state.busy && (!state.dirty || window.confirm('此题有尚未保存的评价。离开将丢弃这些修改，是否继续？'));}
+function payload(){const p=emptyPayload();for(const [key]of FIELDS)p[key]=$('review-form').querySelector(`input[name="${key}"]:checked`)?.value||'';p.notes=$('notes').value;p.suggested_answer=$('suggested-answer').value;return p;}
+function savedText(){const r=state.reviews[state.current];return r?`${api.demo?'本地演示已保存':'服务器已保存'} · ${new Date(r.updated_at).toLocaleString('zh-CN')} · 第 ${r.revision} 版`:'尚未保存评价';}
+function setDirty(value){state.dirty=value;$('save-state').textContent=value?'有未保存的修改，请保存草稿或提交':savedText();$('save-state').classList.toggle('dirty',value);}
+function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function enriched(rows,profiles=[state.profile]){return rows.map(r=>{const q=state.questions.find(q=>q.question_id===r.question_id);return {...r,review_id:q?.review_id,task_code:q?.task_code,doctor_name:profiles.find(p=>p.id===r.doctor_id)?.display_name};});}
+function filename(type){return `${api.demo?'DEMO-':''}${config.datasetId}-reviews-${new Date().toISOString().slice(0,10)}.${type}`;}
+function exportRows(rows,type,profiles){const data=enriched(rows,profiles);download(filename(type),type==='csv'?exportCSV(data):JSON.stringify({demo:api.demo,dataset_id:config.datasetId,exported_at:new Date().toISOString(),records:data},null,2),type==='csv'?'text/csv;charset=utf-8':'application/json');}
+function renderSidebar(){
+  const reviews=state.questions.map(q=>state.reviews[q.question_id]);
+  const submitted=reviews.filter(r=>r?.status==='submitted').length,draft=reviews.filter(r=>r?.status==='draft').length;
+  $('completed-count').textContent=submitted;$('total-count').textContent=` / ${state.questions.length} 题`;
+  $('progress-fill').style.width=`${state.questions.length?submitted/state.questions.length*100:0}%`;
+  $('progress-label').textContent=`已提交 ${submitted} · 草稿 ${draft} · 待评 ${state.questions.length-submitted-draft}`;
+  $('task-nav').innerHTML=[['','全部任务'],...Object.entries(TASKS).map(([k,v])=>[k,v[0]])].map(([key,label])=>`<button type="button" data-task="${key}" class="${state.filters.task===key?'active':''}" aria-pressed="${state.filters.task===key}"><span>${label}</span><small>${state.questions.filter(q=>!key||q.task_code===key).length}</small></button>`).join('');
+  state.filtered=filterQuestions(state.questions,state.reviews,state.filters);
+  $('filtered-count').textContent=`${state.filtered.length} 题`;
+  // Render all matching IDs; only the scroll panel expands, not the full page.
+  $('question-list').innerHTML=state.filtered.map(q=>`<button type="button" data-id="${h(q.question_id)}" class="${q.question_id===state.current?'active':''}" aria-current="${q.question_id===state.current?'true':'false'}" aria-label="${h(q.review_id)} ${statusLabels[statusOf(state.reviews[q.question_id])]}"><span>${h(q.review_id)}</span><i class="status-dot ${statusOf(state.reviews[q.question_id])}"></i></button>`).join('');
+  const index=state.filtered.findIndex(q=>q.question_id===state.current);
+  $('position-label').textContent=index>=0?`当前筛选 ${index+1} / ${state.filtered.length}`:'当前题已不在筛选结果中';
+  $('prev-question').disabled=index<=0||state.busy;$('next-question').disabled=!state.filtered.length||index===state.filtered.length-1||state.busy;
+}
+function applyImageTransform(){const img=$('question-image');img.style.width=`${state.zoom}%`;img.style.height=`${state.zoom}%`;img.style.filter=`brightness(${$('brightness').value}%)`;$('zoom-label').textContent=`${state.zoom}%`;}
+async function renderImage(q){
+  const token=++state.imageToken;$('question-image').hidden=true;$('question-image').removeAttribute('src');$('image-message').hidden=false;$('image-message').textContent='正在加载题图…';$('image-expand').disabled=true;
+  try{
+    let url=state.imageUrls.get(q.image_path);
+    if(!url){url=await api.image(q);if(token!==state.imageToken){if(url.startsWith('blob:'))URL.revokeObjectURL(url);return;}state.imageUrls.set(q.image_path,url);}
+    while(state.imageUrls.size>6){const [key,value]=state.imageUrls.entries().next().value;state.imageUrls.delete(key);if(value.startsWith('blob:'))URL.revokeObjectURL(value);}
+    if(token!==state.imageToken)return;
+    const img=$('question-image');img.src=url;await img.decode();if(token!==state.imageToken)return;
+    img.hidden=false;$('image-message').hidden=true;$('image-expand').disabled=false;
+  }catch(e){if(token===state.imageToken){$('image-message').textContent='题图加载失败，请检查网络或重新选择此题。';$('image-message').hidden=false;}}
+}
+function showQuestion(id){
+  state.current=id;setDirty(false);$('form-error').textContent='';renderSidebar();const q=current();
+  $('empty-state').hidden=!!q;$('question-workspace').hidden=!q;if(!q)return;
+  try{localStorage.setItem(`brain-review:last:${config.datasetId}:${state.user.id}`,id);}catch{/* Optional position memory; does not affect saving. */}
+  $('question-number').textContent=q.review_id;$('question-task').textContent=TASKS[q.task_code]?.[0]||q.task_code;
+  const status=statusOf(state.reviews[id]);$('question-status').textContent=statusLabels[status];$('question-status').className=`pill ${status}`;
+  $('plane-label').textContent=({axial:'轴位 · Axial',coronal:'冠状位 · Coronal',sagittal:'矢状位 · Sagittal'}[q.plane]||q.plane||'');
+  $('question-content').innerHTML=['en','zh'].map(lang=>`<div class="language-block" lang="${lang==='zh'?'zh-CN':'en'}"><div class="language-label">${lang==='en'?'ENGLISH':'简体中文'}</div><p class="question-text">${h(q[`question_${lang}`])}</p><ol class="question-options">${Object.entries(q[`options_${lang}`]).map(([key,text])=>`<li class="${key===q.answer?'reference':''}"><span class="option-letter">${h(key)}</span><span>${h(text)}</span>${key===q.answer?`<span class="answer-tag">${lang==='en'?'Reference':'参考答案'}</span>`:''}</li>`).join('')}</ol></div>`).join('');
+  $('rating-fields').innerHTML=FIELDS.map(([key,label,options],i)=>`<fieldset class="rating-field"><legend><span>${String(i+1).padStart(2,'0')}</span>${h(label)}</legend><div class="rating-options">${options.map(([v,t])=>`<label><input type="radio" name="${key}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`).join('');
+  $('suggested-answer').innerHTML='<option value="">请选择（可留空）</option>'+Object.entries(q.options_zh).map(([k,t])=>`<option value="${h(k)}">${h(k)} · ${h(t)}</option>`).join('')+'<option value="uncertain">无法确定 / 不存在合适选项</option>';
+  const p={...emptyPayload(),...state.reviews[id]?.payload};
+  for(const [key]of FIELDS){const input=[...$('review-form').querySelectorAll(`input[name="${key}"]`)].find(i=>i.value===p[key]);if(input)input.checked=true;}
+  $('notes').value=p.notes;$('suggested-answer').value=p.suggested_answer;
+  setDirty(false);state.zoom=100;$('brightness').value=100;applyImageTransform();renderImage(q);
+}
+function changeFilter(){if(!state.filtered.some(q=>q.question_id===state.current)){showQuestion(state.filtered[0]?.question_id||null);}else renderSidebar();}
+function navigate(step){if(!canLeave())return;const index=state.filtered.findIndex(q=>q.question_id===state.current);const next=state.filtered[index+step]||(!state.current?state.filtered[0]:null);if(next)showQuestion(next.question_id);}
+async function save(status){
+  if(state.busy||!current())return;
+  const p=payload(),q=current(),error=validate(p,q,status);$('form-error').textContent=error||'';if(error){$('form-error').scrollIntoView({block:'center',behavior:'smooth'});return;}
+  const index=state.filtered.findIndex(item=>item.question_id===q.question_id);const nextId=state.filtered[index+1]?.question_id;
+  state.busy=true;for(const e of $('review-form').elements)e.disabled=true;$('save-state').textContent='正在保存…';
+  try{
+    const record=await api.save(q,p,status,state.reviews[q.question_id]?.revision||0);state.reviews[q.question_id]=record;setDirty(false);renderSidebar();
+    $('question-status').textContent=statusLabels[status];$('question-status').className=`pill ${status}`;
+    toast(status==='submitted'?'评价已提交':'草稿已保存');
+    if(status==='submitted'&&nextId)showQuestion(nextId);
+    else if(status==='submitted'&&!state.filtered.some(q=>q.question_id===state.current)&&state.filtered.length)showQuestion(state.filtered[0].question_id);
+    else if(status==='submitted')toast('评价已提交，已到当前列表末尾');
+  }catch(e){$('form-error').textContent=errorText(e);setDirty(true);}
+  finally{state.busy=false;for(const e of $('review-form').elements)e.disabled=false;renderSidebar();}
+}
+async function enter(user){
+  const {profile,questions,reviews}=await api.load(user);state.user=user;state.profile=profile;state.questions=questions;state.reviews=Object.fromEntries(reviews.map(r=>[r.question_id,r]));
+  $('login-screen').hidden=true;$('workspace').hidden=false;$('admin-screen').hidden=true;$('doctor-name').textContent=profile.display_name;
+  $('logout').hidden=false;$('password-btn').hidden=api.demo;$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;$('dataset-label').textContent=config.datasetId;
+  let last;try{last=localStorage.getItem(`brain-review:last:${config.datasetId}:${user.id}`);}catch{}
+  const first=questions.find(q=>q.question_id===last)||questions.find(q=>state.reviews[q.question_id]?.status!=='submitted')||questions[0];showQuestion(first?.question_id||null);
+}
+function clearSession(){
+  ++state.imageToken;for(const url of state.imageUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);state.imageUrls.clear();
+  state.questions=[];state.reviews={};state.current=null;state.dirty=false;state.overview=null;state.filters={task:'',status:'',search:''};$('search').value='';$('status-filter').value='';
+  $('workspace').hidden=true;$('admin-screen').hidden=true;$('login-screen').hidden=false;$('doctor-name').textContent='';
+  $('password').value='';$('question-content').replaceChildren();$('rating-fields').replaceChildren();$('notes').value='';$('question-image').removeAttribute('src');$('large-image').removeAttribute('src');$('image-dialog').close();
+  $('question-list').replaceChildren();$('admin-content').replaceChildren();$('suggested-answer').replaceChildren();$('password-form').reset();$('password-dialog').close();state.user=null;state.profile=null;
+  for(const id of ['logout','admin-btn','password-btn'])$(id).hidden=true;
+}
+async function showAdmin(){
+  const userId=state.user?.id;
+  $('admin-btn').disabled=true;
+  try{
+    const overview=await api.overview();if(!userId||state.user?.id!==userId)return;state.overview=overview;$('workspace').hidden=true;$('admin-screen').hidden=false;
+    const rows=overview.reviews,submitted=rows.filter(r=>r.status==='submitted'),unique=new Set(submitted.map(r=>r.question_id));
+    const problematic=submitted.filter(r=>r.payload.verdict!=='accept');
+    $('admin-content').innerHTML=`<div class="stat-grid">${[[rows.length,'已保存评价（含草稿）'],[submitted.length,'已提交评价'],[unique.size,'已覆盖题目'],[problematic.length,'建议修改 / 剔除 / 会诊']].map(([v,l])=>`<div class="stat-box"><strong>${v}</strong><span>${l}</span></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>医生</th><th>已提交</th><th>草稿</th><th>可保留</th><th>修改</th><th>剔除</th><th>会诊</th></tr></thead><tbody>${overview.profiles.map(p=>{const mine=rows.filter(r=>r.doctor_id===p.id),done=mine.filter(r=>r.status==='submitted');return `<tr><td>${h(p.display_name)}</td><td>${done.length}</td><td>${mine.length-done.length}</td>${['accept','revise','exclude','uncertain'].map(v=>`<td>${done.filter(r=>r.payload.verdict===v).length}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div><p class="subtle">“已提交评价”按医生 × 题目计数；“已覆盖题目”按独立题目去重。此处是医生质检记录，不是模型实验指标。</p>`;
+  }catch(e){toast(errorText(e));}finally{$('admin-btn').disabled=false;}
+}
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-error').textContent='';$('login-submit').disabled=true;try{await enter(await api.login($('email').value.trim(),$('password').value));$('password').value='';}catch(error){$('login-error').textContent=errorText(error);}finally{$('login-submit').disabled=false;}});
+$('demo-enter').addEventListener('click',async()=>{try{await enter(await api.login());}catch(e){$('login-error').textContent=errorText(e);}});
+$('logout').addEventListener('click',async()=>{if(!canLeave())return;try{await api.logout();clearSession();}catch(e){toast(errorText(e));}});
+$('task-nav').addEventListener('click',e=>{const b=e.target.closest('button[data-task]');if(!b||!canLeave())return;state.filters.task=b.dataset.task;renderSidebar();changeFilter();});
+$('question-list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b&&canLeave())showQuestion(b.dataset.id);});
+$('status-filter').addEventListener('change',()=>{if(!canLeave()){$('status-filter').value=state.filters.status;return;}state.filters.status=$('status-filter').value;renderSidebar();changeFilter();});
+let searchTimer;$('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(!canLeave()){$('search').value=state.filters.search;return;}state.filters.search=$('search').value;renderSidebar();changeFilter();},350);});
+$('reset-filters').addEventListener('click',()=>{state.filters={task:'',status:'',search:''};$('search').value='';$('status-filter').value='';renderSidebar();changeFilter();});
+$('review-form').addEventListener('input',()=>setDirty(true));$('review-form').addEventListener('change',()=>setDirty(true));
+$('review-form').addEventListener('submit',e=>{e.preventDefault();save('submitted');});$('save-draft').addEventListener('click',()=>save('draft'));
+$('prev-question').addEventListener('click',()=>navigate(-1));$('next-question').addEventListener('click',()=>navigate(1));
+$('zoom-in').addEventListener('click',()=>{state.zoom=Math.min(300,state.zoom+25);applyImageTransform();});$('zoom-out').addEventListener('click',()=>{state.zoom=Math.max(50,state.zoom-25);applyImageTransform();});$('brightness').addEventListener('input',applyImageTransform);$('image-reset').addEventListener('click',()=>{state.zoom=100;$('brightness').value=100;applyImageTransform();});
+$('image-expand').addEventListener('click',()=>{$('large-image').src=$('question-image').src;$('image-dialog').showModal();});$('image-close').addEventListener('click',()=>$('image-dialog').close());
+$('export-own').addEventListener('click',()=>exportRows(Object.values(state.reviews),'csv'));
+$('admin-btn').addEventListener('click',showAdmin);$('back-review').addEventListener('click',()=>{$('admin-screen').hidden=true;$('workspace').hidden=false;});
+$('admin-csv').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'csv',state.overview.profiles));$('admin-json').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'json',state.overview.profiles));
+$('password-btn').addEventListener('click',()=>{$('password-error').textContent='';$('password-form').reset();$('password-dialog').showModal();});$('password-close').addEventListener('click',()=>$('password-dialog').close());
+$('password-form').addEventListener('submit',async e=>{e.preventDefault();if($('new-password').value!==$('confirm-password').value){$('password-error').textContent='两次输入的密码不一致';return;}const b=e.submitter;b.disabled=true;try{await api.password($('new-password').value);$('password-dialog').close();$('password-form').reset();toast('密码已更新');}catch(error){$('password-error').textContent=errorText(error);}finally{b.disabled=false;}});
+window.addEventListener('beforeunload',e=>{if(state.dirty||state.busy){e.preventDefault();e.returnValue='';}});
+document.addEventListener('keydown',e=>{if($('workspace').hidden||document.querySelector('dialog[open]'))return;if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();save('submitted');}else if(!['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)){if(e.key==='ArrowRight')navigate(1);if(e.key==='ArrowLeft')navigate(-1);}});
+try{
+  const response=await fetch('./config.json');if(!response.ok)throw new Error('无法读取网站配置');config=await response.json();
+  api=config.demo?new DemoBackend(config):new Backend(config);$('mode-badge').textContent=api.demo?'本地演示':'医生质检';
+  $('login-form').hidden=api.demo;$('demo-enter').hidden=!api.demo;
+  if(api.demo){$('login-help').textContent='体验影像查看与评价流程。演示评价仅保存在当前浏览器。';$('account-help').textContent='演示无需账号；正式医生账号由管理员创建。';}
+  else{
+    api.client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')setTimeout(()=>{if(state.dirty){$('form-error').textContent='登录已失效，未保存内容仍在此处，请先复制备注后重新登录。';toast('登录已失效，请先保留未保存内容，再退出重新登录。');}else clearSession();},0);});
+    const user=await api.session();if(user)await enter(user);
+  }
+}catch(e){$('login-error').textContent=errorText(e);$('mode-badge').textContent='配置待检查';}

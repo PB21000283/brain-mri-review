@@ -1,0 +1,75 @@
+import { createClient } from '@supabase/supabase-js';
+
+async function allRows(makeQuery) {
+  const rows = [];
+  for (let offset = 0;; offset += 500) {
+    const { data, error } = await makeQuery().range(offset, offset + 499);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 500) return rows;
+  }
+}
+export class Backend {
+  constructor(config) {
+    this.config = config;
+    this.client = createClient(config.supabaseUrl, config.supabasePublishableKey);
+    this.demo = false;
+  }
+  async session() { const {data,error}=await this.client.auth.getSession(); if(error)throw error; return data.session?.user; }
+  async login(email,password) { const {data,error}=await this.client.auth.signInWithPassword({email,password});if(error)throw error;return data.user; }
+  async logout() { const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error; }
+  async password(password) { const {error}=await this.client.auth.updateUser({password});if(error)throw error; }
+  async load(user) {
+    const {data:profile,error}=await this.client.from('profiles').select('id,display_name,role,active').eq('id',user.id).single();
+    if(error || !profile?.active) throw new Error('账号尚未开通或已停用，请联系管理员。');
+    const dataset=this.config.datasetId;
+    const [questions,reviews]=await Promise.all([
+      allRows(()=>this.client.from('questions').select('question_id,review_id,task_code,content,image_path,dataset_id').eq('dataset_id',dataset).order('review_id')),
+      allRows(()=>this.client.from('reviews').select('*').eq('dataset_id',dataset).eq('doctor_id',user.id).order('question_id')),
+    ]);
+    return {profile,questions:questions.map(q=>({...q.content,...q})),reviews};
+  }
+  async image(question) {
+    const {data,error}=await this.client.storage.from('brain-review-private').download(question.image_path);
+    if(error)throw error;
+    return URL.createObjectURL(data);
+  }
+  async save(question,payload,status,revision) {
+    const {data,error}=await this.client.rpc('save_review',{
+      p_dataset_id:this.config.datasetId,p_question_id:question.question_id,p_payload:payload,p_status:status,p_expected_revision:revision,
+    });
+    if(error)throw error;
+    return data;
+  }
+  async overview() {
+    const [reviews,profiles]=await Promise.all([
+      allRows(()=>this.client.from('reviews').select('*').eq('dataset_id',this.config.datasetId).order('doctor_id').order('question_id')),
+      allRows(()=>this.client.from('profiles').select('id,display_name,role,active').order('id')),
+    ]);
+    return {reviews,profiles};
+  }
+}
+export class DemoBackend {
+  constructor(config) {this.config=config;this.demo=true;this.key=`brain-review:demo:${config.datasetId}`;}
+  async session() {return null;}
+  async login() {return {id:'demo-doctor'};}
+  async logout() {}
+  async load() {
+    const response=await fetch(this.config.demoDataUrl);
+    if(!response.ok)throw new Error('无法加载本地演示题目');
+    const questions=await response.json();
+    let reviews=[];
+    try {reviews=Object.values(JSON.parse(localStorage.getItem(this.key)||'{}'));} catch {throw new Error('本地演示记录损坏，请先导出浏览器存储或清除演示存储。');}
+    return {profile:{id:'demo-doctor',display_name:'演示医生',role:'admin',active:true},questions,reviews};
+  }
+  async image(question) {return new URL(question.image_path,this.config.demoImagesUrl ? new URL(this.config.demoImagesUrl,location.href):location.href).href;}
+  async save(question,payload,status,revision) {
+    const records=JSON.parse(localStorage.getItem(this.key)||'{}');
+    if((records[question.question_id]?.revision||0)!==revision)throw new Error('REVIEW_CONFLICT：其他窗口已保存此题，请先复制未保存内容，再刷新页面。');
+    const record={doctor_id:'demo-doctor',dataset_id:this.config.datasetId,question_id:question.question_id,payload,status,revision:revision+1,updated_at:new Date().toISOString()};
+    records[question.question_id]=record;
+    localStorage.setItem(this.key,JSON.stringify(records));
+    return record;
+  }
+  async overview() {return {reviews:Object.values(JSON.parse(localStorage.getItem(this.key)||'{}')),profiles:[{id:'demo-doctor',display_name:'演示医生'}]};}
+}

@@ -1,0 +1,4 @@
+[
+  {"question_id":"demo-imi","review_id":"DEMO-01","task_code":"IMI","question_en":"Demo only: can this placeholder be used to identify an MRI sequence?","question_zh":"仅演示：能否用此占位图识别 MRI 序列？","options_en":{"A":"Yes","B":"No, this is not a medical image"},"options_zh":{"A":"可以","B":"不可以，这不是真实医学图像"},"answer":"B","image_path":"placeholder.svg","plane":"demo","directions":{}},
+  {"question_id":"demo-ll","review_id":"DEMO-02","task_code":"LL","question_en":"Demo only: is a lesion location established by this placeholder?","question_zh":"仅演示：此占位图是否能够确定病灶位置？","options_en":{"A":"Yes","B":"No"},"options_zh":{"A":"可以","B":"不可以"},"answer":"B","image_path":"placeholder.svg","plane":"demo","directions":{}}
+]

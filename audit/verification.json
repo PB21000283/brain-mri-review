@@ -1,0 +1,40 @@
+{
+  "checked_at_utc": "2026-12-07T16:24:18.368745+00:00",
+  "dataset_id": "brain-mri-2000-v3",
+  "source_questions_sha256": "baf5463927a6531080bc0e55cbc3461a64d11fc8f105ad5d3394c9a9a35f02ac",
+  "question_count": 2000,
+  "image_count": 1144,
+  "task_counts": {
+    "IMI": 854,
+    "ASI": 679,
+    "AS": 293,
+    "LL": 143,
+    "LFD": 31
+  },
+  "all_source_image_checksums_verified": true,
+  "original_dataset_modified": false,
+  "node_version": "22.23.5",
+  "unit_and_postgresql_test_suites_passed": 6,
+  "database_test_engine": "PGlite PostgreSQL; Supabase auth.uid/storage schemas stubbed; actual application SQL and RLS executed",
+  "browser_check": "audit/browser_check.json",
+  "browser_github_pages_subpath_tested": true,
+  "build_check": "audit/build_check.json",
+  "python_syntax_check": "passed",
+  "live_supabase_tested": false,
+  "github_published": false,
+  "real_accounts_created": 0,
+  "real_physician_reviews": 0,
+  "llm_api_calls": 0,
+  "config_presence": {
+    "GITHUB_TOKEN": false,
+    "GH_TOKEN": false,
+    "SUPABASE_URL": false,
+    "SUPABASE_ANON_KEY": false,
+    "SUPABASE_SERVICE_ROLE_KEY": false
+  },
+  "remaining": [
+    "Target GitHub repository and push authentication",
+    "Supabase project/client config and server-side import credentials",
+    "Cloud setup/import/account creation and live two-doctor acceptance test"
+  ]
+}

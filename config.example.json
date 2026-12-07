@@ -1,0 +1,8 @@
+{
+  "supabaseUrl": "",
+  "supabasePublishableKey": "",
+  "datasetId": "brain-mri-2000-v3",
+  "demo": true,
+  "demoDataUrl": "./demo/questions.json",
+  "demoImagesUrl": "./demo/"
+}

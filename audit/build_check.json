@@ -1,0 +1,26 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "secret-key-rejected",
+      "passed": true
+    },
+    {
+      "name": "service-role-jwt-rejected",
+      "passed": true
+    },
+    {
+      "name": "missing-key-rejected",
+      "passed": true
+    },
+    {
+      "name": "production-no-demo-data",
+      "passed": true
+    },
+    {
+      "name": "default-demo-build",
+      "passed": true
+    }
+  ],
+  "live_backend_tested": false
+}

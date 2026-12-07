@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.local/
+.env
+.env.*
+!.env.example
+config.local.json
+credentials*.json
+__pycache__/
+*.pyc
+*.log
+audit/screenshots/
