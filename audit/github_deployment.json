@@ -1,0 +1,30 @@
+{
+  "checked_at_utc": "2026-12-07T17:09:19.079563+00:00",
+  "site_url": "https://pb21000283.github.io/brain-mri-review/",
+  "repository_url": "https://github.com/PB21000283/brain-mri-review",
+  "deployed_application_commit": "2c325df22fc3aa6865b96950aae77af9365d18f2",
+  "workflow_run": "https://github.com/PB21000283/brain-mri-review/actions/runs/47874454195",
+  "github_pages_deployed": true,
+  "https_status": 200,
+  "public_browser_check": "passed",
+  "mode": "demo",
+  "online_placeholder_questions": 2,
+  "full_dataset_questions_prepared_locally": 2000,
+  "private_dataset_uploaded": false,
+  "live_supabase_connected": false,
+  "real_doctor_accounts_created": 0,
+  "real_physician_reviews": 0,
+  "page_errors": [],
+  "checks": [
+    "Image and self-hosted font load",
+    "Local demo draft persists after refresh",
+    "CSV export labels demo",
+    "Mobile has no horizontal overflow"
+  ],
+  "remaining": [
+    "Supabase account/project authorization",
+    "Private dataset import",
+    "Doctor account provisioning",
+    "Live backend acceptance test"
+  ]
+}

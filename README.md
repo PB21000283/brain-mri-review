@@ -2,7 +2,11 @@
 
 这是 2,000 题脑影像题库的医生质检网站。医生登录后，查看原始题图、英文及中文题目和待核对的参考答案，填写结构化评价；管理员可以汇总和导出结果。
 
-**当前交付状态：代码、完整题库本地预览、离线数据库与浏览器测试已完成。尚未连接真实 Supabase 项目，也未推送 GitHub，因此目前没有已上线的医生访问网址，尚未创建真实医生账号。** 本地演示记录、自动测试记录都不属于真实医生评价。
+**当前状态：源码已推送 GitHub，演示网站已发布；完整 2,000 题的本地预览与离线测试已完成。尚未连接真实 Supabase 项目，尚未创建真实医生账号。** 公网网站目前只有 2 道明确标记的占位演示题，用于预览界面；未公开上传真实题库和医学图像。演示评价仅保存在当前浏览器，不属于正式医生质检记录。
+
+- 演示网址：<https://pb21000283.github.io/brain-mri-review/>
+- 代码仓库：<https://github.com/PB21000283/brain-mri-review>
+- 上线验收：[audit/github_deployment.json](audit/github_deployment.json)。`audit/verification.json` 保留上线前的本地验收快照。
 
 ## 使用方式
 
@@ -114,7 +118,7 @@ python3 scripts/admin.py reset-password --user 医生UUID
 
 ## 4. 发布到 GitHub Pages
 
-创建一个由您控制的 GitHub 仓库，把本目录作为仓库根目录推送（不是上传整个 World 或原始题库）：
+本项目已部署到 `PB21000283/brain-mri-review`，本服务器已配置 `origin`。以下是发布到其他新仓库的操作示例，把本目录作为仓库根目录推送（不是上传整个 World 或原始题库）：
 
 ```bash
 git remote add origin https://github.com/您的用户名/brain-mri-review.git
@@ -132,7 +136,7 @@ git push -u origin main
 
 在 Settings → Pages → Source 选择 **GitHub Actions**。工作流 [.github/workflows/pages.yml](.github/workflows/pages.yml) 自动安装、测试、构建和发布。首次设置变量后，可在 Actions 手动运行工作流。如果没有配置后端变量，工作流只发布明确标记的两题演示，不会伪装成正式质检。
 
-部署成功后的网址形如 `https://您的用户名.github.io/brain-mri-review/`；这是地址格式示例，**并非当前已上线地址**。医生收到网址与自己的账号后即可填写。实际地址以 Pages 页面或部署作业输出为准。
+当前演示网址为 `https://pb21000283.github.io/brain-mri-review/`。配置后端、导入完整题库并重新部署后，医生才能使用管理员开通的真实账号进行正式质检。其他账号部署的实际地址以 Pages 页面或部署作业输出为准。
 
 上线后先用两名测试医生核验：登录、分配可见范围、保存、退出重进、无法互看评价；再用管理员导出核对。当前自动测试不能替代真实云端配置的最终验收。
 
@@ -163,10 +167,10 @@ python3 tests/browser_check.py
 
 工程文件：`src/` 界面与数据访问；`supabase/schema.sql` 数据与权限；`scripts/` 导入、账号与部署辅助；`tests/` 验证；`audit/` 验证摘要。题库导入包及所有真实凭据位于 Git 忽略的 `.local/`。
 
-## 当前未完成的上线项
+## 当前未完成的正式启用项
 
-- 未指定/授权目标 GitHub 仓库，当前没有远端推送或 Pages URL。
-- 未提供 Supabase 项目配置，尚未执行真实云端建表、图像上传、账号创建和端到端验收。
+- GitHub 仓库与 HTTPS 演示网页已上线。
+- 尚未完成 Supabase 授权/配置，尚未执行真实云端建表、图像上传、账号创建和端到端验收。可以添加并授权 Supabase 应用后继续配置，或在服务器提供项目连接信息。
 - 尚无真实医生评价；自动测试与本地演示不能代表题库已经通过质检。
 
 前端不需要、也不会复用之前 Selective Revision 的模型 API 密钥。
