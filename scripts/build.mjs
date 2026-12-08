@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const local = process.env.PORTAL_CONFIG || 'config.local.json';
 const config = JSON.parse(await readFile(existsSync(local) ? local : 'config.example.json', 'utf8'));
@@ -23,6 +24,12 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await build({entryPoints: ['src/app.js'], bundle: true, format: 'esm', target: ['es2022'], outfile: 'dist/app.js', minify: true});
 for (const file of ['index.html', 'styles.css']) await cp(`src/${file}`, `dist/${file}`);
+let html=await readFile('dist/index.html','utf8');
+for(const name of ['app.js','styles.css']){
+  const version=createHash('sha256').update(await readFile(`dist/${name}`)).digest('hex').slice(0,12);
+  html=html.replace(`./${name}`,`./${name}?v=${version}`);
+}
+await writeFile('dist/index.html',html);
 await cp('assets', 'dist/assets', {recursive:true});
 await writeFile('dist/config.json', JSON.stringify(config, null, 2));
 await writeFile('dist/.nojekyll', '');

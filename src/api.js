@@ -1,14 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-
-async function allRows(makeQuery) {
-  const rows = [];
-  for (let offset = 0;; offset += 500) {
-    const { data, error } = await makeQuery().range(offset, offset + 499);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < 500) return rows;
-  }
-}
+import { allRows } from './loading.js';
 export class Backend {
   constructor(config) {
     this.config = config;
@@ -20,13 +11,14 @@ export class Backend {
   async logout() { const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error; }
   async password(password) { const {error}=await this.client.auth.updateUser({password});if(error)throw error; }
   async load(user) {
-    const {data:profile,error}=await this.client.from('profiles').select('id,display_name,role,active').eq('id',user.id).single();
-    if(error || !profile?.active) throw new Error('账号尚未开通或已停用，请联系管理员。');
     const dataset=this.config.datasetId;
-    const [questions,reviews]=await Promise.all([
-      allRows(()=>this.client.from('questions').select('question_id,review_id,task_code,content,image_path,dataset_id').eq('dataset_id',dataset).order('review_id')),
-      allRows(()=>this.client.from('reviews').select('*').eq('dataset_id',dataset).eq('doctor_id',user.id).order('question_id')),
+    const [profileResult,questions,reviews]=await Promise.all([
+      this.client.from('profiles').select('id,display_name,role,active').eq('id',user.id).single(),
+      allRows(options=>this.client.from('questions').select('question_id,review_id,task_code,content,image_path,dataset_id',options).eq('dataset_id',dataset).order('review_id')),
+      allRows(options=>this.client.from('reviews').select('*',options).eq('dataset_id',dataset).eq('doctor_id',user.id).order('question_id')),
     ]);
+    const {data:profile,error}=profileResult;
+    if(error || !profile?.active) throw new Error('账号尚未开通或已停用，请联系管理员。');
     return {profile,questions:questions.map(q=>({...q.content,...q})),reviews};
   }
   async image(question) {
@@ -43,8 +35,8 @@ export class Backend {
   }
   async overview() {
     const [reviews,profiles]=await Promise.all([
-      allRows(()=>this.client.from('reviews').select('*').eq('dataset_id',this.config.datasetId).order('doctor_id').order('question_id')),
-      allRows(()=>this.client.from('profiles').select('id,display_name,role,active').order('id')),
+      allRows(options=>this.client.from('reviews').select('*',options).eq('dataset_id',this.config.datasetId).order('doctor_id').order('question_id')),
+      allRows(options=>this.client.from('profiles').select('id,display_name,role,active',options).order('id')),
     ]);
     return {reviews,profiles};
   }

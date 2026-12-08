@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "question_count": 2000,
+  "image_count": 1144,
+  "checks": [
+    "Full 2000-question dataset and five task categories; Chinese precedes English; only three answer judgments",
+    "Validation, draft persistence after reload, submit-and-next, independent completed count",
+    "Unsaved-edit guard, N2000 search, original image decoding, zoom, large view, CSV export",
+    "Administrator overview and mobile layout without horizontal overflow",
+    "Adjacent-image prefetch, preserved sidebar DOM and correct image hash after rapid forward/back navigation",
+    "Mocked cloud: login error, SDK session restoration, 2000-row pagination, private image download, server failure preserves input, retry, revision conflict, password change, logout cleanup"
+  ],
+  "page_errors": [],
+  "live_backend_tested": false,
+  "real_doctor_reviews": 0,
+  "mock_http_tests": true
+}

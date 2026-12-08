@@ -1,6 +1,8 @@
 """Browser integration checks. Cloud responses are MOCKED; no real accounts/calls."""
 import argparse
 import base64
+import hashlib
+from PIL import Image
 import json
 import time
 from pathlib import Path
@@ -83,7 +85,7 @@ with sync_playwright() as p:
     jwt=b64({'alg':'HS256','typ':'JWT'})+'.'+b64({'sub':user['id'],'aud':'authenticated','role':'authenticated','exp':int(time.time())+3600})+'.test-signature'
     def route_api(route):
         req=route.request;url=urlparse(req.url);path=unquote(url.path);qs=parse_qs(url.query)
-        headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Content-Type':'application/json'}
+        headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Content-Type':'application/json','Access-Control-Expose-Headers':'Content-Range'}
         def reply(data,status=200):route.fulfill(status=status,headers=headers,body=json.dumps(data))
         if req.method=='OPTIONS':reply({});return
         if path=='/auth/v1/token':
@@ -98,7 +100,7 @@ with sync_playwright() as p:
             reply({'id':user['id'],'display_name':'接口测试医生','role':'doctor','active':True});return
         if path=='/rest/v1/questions':
             mock['question_pages']+=1
-            offset=int(qs.get('offset',['0'])[0]);limit=int(qs.get('limit',['500'])[0]);reply(rows[offset:offset+limit]);return
+            offset=int(qs.get('offset',['0'])[0]);limit=int(qs.get('limit',['500'])[0]);headers['Content-Range']=f'{offset}-{min(offset+limit,len(rows))-1}/{len(rows)}';reply(rows[offset:offset+limit]);return
         if path=='/rest/v1/reviews':reply(list(mock['reviews'].values()));return
         if path=='/rest/v1/rpc/save_review':
             if mock['fail_save']:mock['fail_save']=False;reply({'message':'simulated network failure'},503);return
@@ -119,7 +121,19 @@ with sync_playwright() as p:
     page.locator('#password').fill('synthetic-password');page.locator('#login-submit').click();page.locator('#question-image').wait_for(state='visible')
     assert '2000' in page.locator('#total-count').inner_text()
     assert page.locator('#admin-btn').is_hidden()
-    assert mock['question_pages']==5, mock
+    assert mock['question_pages']==4, mock
+    first_button=page.locator('#question-list button').first.element_handle()
+    page.locator('#next-question').click()
+    page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0002'&&!document.querySelector('#question-image').hidden")
+    assert first_button.evaluate('node=>node.isConnected'), 'Ordinary navigation rebuilt the question list'
+    page.locator('#prev-question').click()
+    page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0001'&&!document.querySelector('#question-image').hidden")
+    page.evaluate("()=>{for(let i=0;i<3;i++)document.querySelector('#next-question').click();for(let i=0;i<3;i++)document.querySelector('#prev-question').click()}")
+    page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0001'&&!document.querySelector('#question-image').hidden")
+    actual=page.locator('#question-image').evaluate("async img=>{const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const raw=ctx.getImageData(0,0,canvas.width,canvas.height).data;return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw))).map(v=>v.toString(16).padStart(2,'0')).join('')}")
+    expected=hashlib.sha256(Image.open(manifest['images'][rows[0]['image_path']]['path']).convert('RGBA').tobytes()).hexdigest()
+    assert actual==expected, 'Rapid navigation displayed a mismatched image'
+    checks.append('Adjacent-image prefetch, preserved sidebar DOM and correct image hash after rapid forward/back navigation')
     fill_good(page);page.locator('#save-draft').click()
     page.wait_for_function("()=>document.querySelector('#form-error').textContent.includes('连接失败')")
     assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
