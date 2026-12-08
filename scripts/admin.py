@@ -87,7 +87,7 @@ if __name__=='__main__':
     user=sub.add_parser('create-user');user.add_argument('--email',required=True);user.add_argument('--name',required=True);user.add_argument('--role',choices=['doctor','admin'],default='doctor');user.add_argument('--credentials',type=Path,required=True);user.set_defaults(func=create_user)
     task=sub.add_parser('assign');task.add_argument('--user',required=True);task.set_defaults(func=assign)
     for parser in [user,task]:
-        parser.add_argument('--dataset',default='brain-mri-balanced-v4');parser.add_argument('--tasks',default='IMI,ASI,AS,LL,LFD')
+        parser.add_argument('--dataset',default='brain-mri-disease-v5');parser.add_argument('--tasks',default='IMI,ASI,AS,LL,LFD')
     reset=sub.add_parser('reset-password');reset.add_argument('--user',required=True);reset.set_defaults(func=reset_password)
     args=p.parse_args()
     if hasattr(args,'tasks') and not set(args.tasks.split(',')) <= {'IMI','ASI','AS','LL','LFD'}:p.error('未知任务代码')

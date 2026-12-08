@@ -2,7 +2,7 @@
 
 Requires the existing local administrator credential file. Does not modify doctor
 reviews. After running, delete only the QA identity and records identified in the
-owner-only .local/answer-only-qa.json file; do not reopen the import endpoint.
+owner-only .local/disease-v5-qa.json file; do not reopen the import endpoint.
 """
 import argparse
 import csv
@@ -18,13 +18,15 @@ from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--count',type=int,default=340)
-parser.add_argument('--id-prefix',default='V4-')
+parser.add_argument('--count',type=int,default=220)
+parser.add_argument('--id-prefix',default='V5-')
+parser.add_argument('--qa-file',type=Path,default=ROOT/'.local/disease-v5-qa.json')
+parser.add_argument('--output',type=Path,default=ROOT/'audit/disease_v5_browser_check.json')
 parser.add_argument('--url',default='https://pb21000283.github.io/brain-mri-review/')
 args=parser.parse_args()
 config=json.loads((ROOT/'config.local.json').read_text())
 admin=next(a for a in json.loads((ROOT/'.local/physician-accounts.json').read_text())['accounts'] if a['role']=='admin')
-qa_path=ROOT/'.local/balanced-v4-qa.json'
+qa_path=args.qa_file
 assert not qa_path.exists(), 'Inspect and clean up the prior disposable QA account before starting another run'
 
 def private_save(data):
@@ -74,7 +76,7 @@ with sync_playwright() as p:
     assert '请填写' in page.locator('#form-error').inner_text()
     page.wait_for_function("()=>document.querySelector('#question-image').naturalWidth>0",timeout=60000)
     (ROOT/'audit/screenshots').mkdir(exist_ok=True)
-    page.screenshot(path=str(ROOT/'audit/screenshots/answer-only-desktop.png'),full_page=True)
+    page.screenshot(path=str(ROOT/f'audit/screenshots/{args.id_prefix.lower()}answer-only-desktop.png'),full_page=True)
     record(f'All {args.count} questions remain accessible; Chinese precedes English; only correct/incorrect/uncertain choices are shown')
 
     page.locator('input[name=answer_assessment][value=correct]').check(force=True)
@@ -109,7 +111,7 @@ with sync_playwright() as p:
     assert page.locator('input[name=answer_assessment][value=uncertain]').is_checked()
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    page.screenshot(path=str(ROOT/'audit/screenshots/answer-only-mobile.png'),full_page=True)
+    page.screenshot(path=str(ROOT/f'audit/screenshots/{args.id_prefix.lower()}answer-only-mobile.png'),full_page=True)
     page.locator('#logout').click();page.locator('#login-screen').wait_for(state='visible')
     record('Saved choices can be reopened; mobile layout and logout pass')
     context.close()
@@ -133,5 +135,5 @@ result={'checked_at_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(
         'url':args.url,'live_supabase':True,'mock_http':False,'question_count':args.count,
         'checks':checks,'page_errors':errors,'qa_cleanup_pending':True,
         'real_physician_reviews_written':0,'temporary_review_count':3}
-(ROOT/'audit/balanced_v4_browser_check.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 print(json.dumps(result,ensure_ascii=False,indent=2))

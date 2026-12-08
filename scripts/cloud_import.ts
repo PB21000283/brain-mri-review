@@ -48,7 +48,7 @@ Deno.serve(async req=>{
       if(!Array.isArray(body.rows)||body.rows.length>100)return json({error:'Invalid batch'},400);
       for(const q of body.rows){
         if(await sha(new TextEncoder().encode(JSON.stringify(q)).buffer)!==ROW_HASHES[q.question_id])return json({error:'Question outside frozen manifest'},400);
-        if(q.dataset_id!==DATASET||!/^V4-\d{4}$/.test(q.review_id)||!['IMI','ASI','AS','LL','LFD'].includes(q.task_code)||!q.image_path.startsWith(DATASET+'/'))return json({error:'Invalid question'},400);
+        if(q.dataset_id!==DATASET||!/^__REVIEW_PREFIX__-\d{4}$/.test(q.review_id)||!['IMI','ASI','AS','LL','LFD'].includes(q.task_code)||!q.image_path.startsWith(DATASET+'/'))return json({error:'Invalid question'},400);
         if(Object.keys(q.content).some(k=>!['question_en','question_zh','options_en','options_zh','answer','plane','directions'].includes(k)))return json({error:'Unexpected display field'},400);
       }
       const {error}=await client.from('questions').upsert(body.rows,{onConflict:'dataset_id,question_id',ignoreDuplicates:true});must(error);

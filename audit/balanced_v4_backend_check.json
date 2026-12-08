@@ -1,0 +1,15 @@
+{
+  "checked_at_utc": "2026-12-08T16:15:46.699436+00:00",
+  "dataset_id": "brain-mri-balanced-v4",
+  "real_physician_reviews_written": 0,
+  "checks": [
+    "Anonymous access does not expose question rows",
+    "doctor01: all 340 remote questions exactly match sanitized source",
+    "doctor02: all 340 remote questions exactly match sanitized source",
+    "Private image downloads match the source SHA256 for all sampled task/modality cells",
+    "Private images reject anonymous download; temporary import endpoint returns 410"
+  ],
+  "sampled_task_modality_cells": 20,
+  "unique_remote_images_sampled": 20,
+  "status": "passed"
+}

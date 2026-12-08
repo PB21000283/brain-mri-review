@@ -1,0 +1,240 @@
+{
+  "passed": true,
+  "source_sha256": "10402c4b9d9ebbd4c2aba509ac84ece8d55deac6b66351d16c65ebf244153ab0",
+  "questions": 220,
+  "unique_patients": 123,
+  "all_selected_disease_labelled_studies_report_reviewed": 53,
+  "independent_physician_validated": false,
+  "composition_assertions_passed": 2916,
+  "raw_and_added_labels_capped_at_less_than_half": true,
+  "all_coexisting_labels_counted": true,
+  "all_task_modality_cells_checked_by_question_and_patient": true,
+  "disease_only_denominator_checked_globally_and_per_task": true,
+  "disease_only_denominator_capped_within_modality": false,
+  "largest_by_unit_task": [
+    {
+      "unit": "question",
+      "task": "ALL",
+      "total": 220,
+      "with_disease_labels": 121,
+      "largest_group": [
+        [
+          "neoplastic",
+          46
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          36
+        ]
+      ]
+    },
+    {
+      "unit": "question",
+      "task": "IMI",
+      "total": 44,
+      "with_disease_labels": 22,
+      "largest_group": [
+        [
+          "neoplastic",
+          9
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Glioma",
+          6
+        ]
+      ]
+    },
+    {
+      "unit": "question",
+      "task": "ASI",
+      "total": 44,
+      "with_disease_labels": 22,
+      "largest_group": [
+        [
+          "neoplastic",
+          9
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Arachnoid cyst",
+          6
+        ]
+      ]
+    },
+    {
+      "unit": "question",
+      "task": "AS",
+      "total": 44,
+      "with_disease_labels": 25,
+      "largest_group": [
+        [
+          "hemorrhagic",
+          12
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          8
+        ]
+      ]
+    },
+    {
+      "unit": "question",
+      "task": "LL",
+      "total": 44,
+      "with_disease_labels": 25,
+      "largest_group": [
+        [
+          "neoplastic",
+          12
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          11
+        ]
+      ]
+    },
+    {
+      "unit": "question",
+      "task": "LFD",
+      "total": 44,
+      "with_disease_labels": 27,
+      "largest_group": [
+        [
+          "neoplastic",
+          12
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          9
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "ALL",
+      "total": 123,
+      "with_disease_labels": 53,
+      "largest_group": [
+        [
+          "neoplastic",
+          17
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Arachnoid cyst",
+          14
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "IMI",
+      "total": 44,
+      "with_disease_labels": 22,
+      "largest_group": [
+        [
+          "neoplastic",
+          9
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Glioma",
+          6
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "ASI",
+      "total": 44,
+      "with_disease_labels": 22,
+      "largest_group": [
+        [
+          "neoplastic",
+          9
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Arachnoid cyst",
+          6
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "AS",
+      "total": 35,
+      "with_disease_labels": 16,
+      "largest_group": [
+        [
+          "hemorrhagic",
+          6
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          4
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "LL",
+      "total": 31,
+      "with_disease_labels": 15,
+      "largest_group": [
+        [
+          "hemorrhagic",
+          6
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          6
+        ]
+      ]
+    },
+    {
+      "unit": "patient",
+      "task": "LFD",
+      "total": 32,
+      "with_disease_labels": 18,
+      "largest_group": [
+        [
+          "neoplastic",
+          7
+        ]
+      ],
+      "largest_diagnosis": [
+        [
+          "Cerebral hemorrhage",
+          5
+        ]
+      ]
+    }
+  ],
+  "source_996_study_modality_availability": {
+    "T1w": 996,
+    "T2w": 990,
+    "FLAIR": 921,
+    "SWI": 795,
+    "MRA": 1
+  },
+  "scope": "Whole-study report labels for composition; not independent clinical gold and not every image target diagnosis."
+}

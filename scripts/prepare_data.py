@@ -48,7 +48,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--release',type=Path,required=True)
     p.add_argument('--output',type=Path,default=Path('.local/import'))
-    p.add_argument('--dataset',default='brain-mri-balanced-v4')
+    p.add_argument('--dataset',default='brain-mri-disease-v5')
     a=p.parse_args()
     assert a.dataset.replace('-','').replace('_','').isalnum(), 'Dataset ID must be alphanumeric/dash/underscore'
     prepare(a.release,a.output,a.dataset)

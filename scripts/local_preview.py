@@ -18,4 +18,4 @@ config={'demo':True,'supabaseUrl':'','supabasePublishableKey':'','datasetId':man
 # The prepared preview uses only image basenames.
 config['demoImagesUrl']='./local-data/images/'
 Path('dist/config.json').write_text(json.dumps(config),encoding='utf-8')
-print('完整 2000 题本地预览已生成；这是演示，不会提交真实评价。运行 npm run preview。')
+print(f"完整 {manifest['dataset']['question_count']} 题本地预览已生成；这是演示，不会提交真实评价。运行 npm run preview。")

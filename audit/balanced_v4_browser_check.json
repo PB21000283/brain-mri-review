@@ -1,0 +1,22 @@
+{
+  "checked_at_utc": "2026-12-08T16:18:14.494819+00:00",
+  "status": "passed",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "live_supabase": true,
+  "mock_http": false,
+  "question_count": 340,
+  "checks": [
+    "All 340 questions remain accessible; Chinese precedes English; only correct/incorrect/uncertain choices are shown",
+    "One-field draft is stored in Supabase and restored after refresh",
+    "All three judgments submit without additional fields or correction text; cloud responses and CSV contain the exact single-field choices",
+    "Saved choices can be reopened; mobile layout and logout pass",
+    "Administrator summary and JSON export use correct/incorrect/uncertain, with one submitted QA record in each category"
+  ],
+  "page_errors": [],
+  "qa_cleanup_pending": false,
+  "real_physician_reviews_written": 0,
+  "temporary_review_count": 3,
+  "qa_cleanup_verified": true,
+  "permanent_accounts_after_cleanup": 3,
+  "reviews_after_cleanup": 0
+}
