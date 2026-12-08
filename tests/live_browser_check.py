@@ -16,7 +16,11 @@ parser.add_argument('--url', default='https://pb21000283.github.io/brain-mri-rev
 args = parser.parse_args()
 qa = json.loads((ROOT / '.local/qa-accounts.json').read_text())
 real = json.loads((ROOT / '.local/physician-accounts.json').read_text())['accounts']
-checks = []
+class CheckLog(list):
+    def append(self, value):
+        super().append(value)
+        print(value, flush=True)
+checks = CheckLog()
 shots = ROOT / 'audit/screenshots'
 shots.mkdir(exist_ok=True)
 
@@ -138,7 +142,8 @@ with sync_playwright() as p:
     admin.locator('#doctor-login').fill('portalqa01')
     admin.locator('#new-doctor-name').fill('自动开通测试（非医生）')
     admin.locator('#doctor-create-submit').click()
-    admin.locator('#doctor-credentials').wait_for(state='visible', timeout=60000)
+    admin.wait_for_function("()=>!document.querySelector('#doctor-credentials').hidden||document.querySelector('#doctor-error').textContent", timeout=60000)
+    assert not admin.locator('#doctor-error').text_content(), admin.locator('#doctor-error').text_content()
     credential_text = admin.locator('#doctor-credentials').inner_text()
     generated = {'login':'portalqa01','password':next(s.removeprefix('初始密码：') for s in credential_text.splitlines() if s.startswith('初始密码：'))}
     private = ROOT / '.local/admin-created-qa.json'

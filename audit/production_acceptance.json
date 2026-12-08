@@ -1,0 +1,55 @@
+{
+  "checked_at_utc": "2026-12-08T07:23:07.181097+00:00",
+  "status": "passed",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "repository": "https://github.com/PB21000283/brain-mri-review",
+  "application_commit_tested": "a537b13eb581ac8fac1c349623c3b1a043d855ee",
+  "github_production_workflow": "https://github.com/PB21000283/brain-mri-review/actions/runs/48007918467",
+  "supabase_project": "ochgswryhfgkrkggefbf",
+  "dataset": "brain-mri-2000-v3",
+  "source_sha256": "baf5463927a6531080bc0e55cbc3461a64d11fc8f105ad5d3394c9a9a35f02ac",
+  "counts": {
+    "questions": 2000,
+    "images": 1144,
+    "image_bytes": 65373162,
+    "active_doctors": 2,
+    "active_admins": 1,
+    "auth_users": 3,
+    "reviews": 0,
+    "review_history": 0
+  },
+  "task_counts": {
+    "IMI": 854,
+    "ASI": 679,
+    "AS": 293,
+    "LL": 143,
+    "LFD": 31
+  },
+  "question_rows_equal_source": true,
+  "all_private_image_hashes_verified": true,
+  "unit_and_postgres_tests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "live_backend_evidence": "audit/live_backend_check.json",
+  "live_browser_evidence": "audit/live_browser_check.json",
+  "temporary_accounts_removed_at_final_cleanup": 4,
+  "temporary_review_records_removed": true,
+  "setup_endpoint": {
+    "version": 3,
+    "closed": true,
+    "http_status_with_old_setup_token": 410
+  },
+  "browser_verification_notes": "An early browser process was interrupted after creating a temporary account. The duplicate temporary account was removed, and a complete subsequent browser run passed. All temporary records were then deleted.",
+  "font_refresh": "After functional acceptance, regenerated the existing font subset for new account-management labels; application JavaScript unchanged.",
+  "final_frontend_build_sha256": {
+    "app.js": "1b49c8c1ba2df0d247a4ab66a15d001c27a9b46fc42b0ba7d66700a25f40361d",
+    "index.html": "73c0067a7b33cebbe1cbf2aefba1d4d1ee74f4f012ad77c8c9651931efcf6279",
+    "styles.css": "1db2dc682fa169c71cc6250ea97f9b7b471ce4db44cec44898cdfc13142de34e",
+    "assets/NotoPortal.woff": "55dc3501e79a8aa869c63ade658da6da6be79e9706248525db3919fb2449a2f3"
+  },
+  "real_physician_reviews_created_by_automation": 0,
+  "clinical_quality_review_performed": false,
+  "credential_values_in_public_repository": false,
+  "blocking_issues": []
+}

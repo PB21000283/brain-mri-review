@@ -15,6 +15,7 @@
     "All 1144 private images downloaded with a valid user session and SHA256 matched"
   ],
   "qa_accounts_are_temporary": true,
-  "qa_cleanup_pending": true,
-  "real_physician_reviews_created": 0
+  "qa_cleanup_pending": false,
+  "real_physician_reviews_created": 0,
+  "qa_cleaned_at_utc": "2026-12-08T07:23:07.181097+00:00"
 }

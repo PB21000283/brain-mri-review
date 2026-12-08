@@ -2,7 +2,7 @@
 
 这是 2,000 题脑影像题库的医生质检网站。医生登录后，查看原始题图、英文及中文题目和待核对的参考答案，填写结构化评价；管理员可以汇总和导出结果。
 
-**当前状态：真实 Supabase 后端已启用，完整 2,000 题和 1,144 张题图已上传；已创建 2 个医生账号及 1 个管理员账号。** 正式前端即将通过 GitHub Actions 发布。云端数据核对及真实浏览器验收见 `audit/live_backend_check.json`、`audit/live_browser_check.json`（验收完成后生成）。
+**当前状态：真实 Supabase 后端已启用，完整 2,000 题和 1,144 张题图已上传；已创建 2 个医生账号及 1 个管理员账号。** 正式前端已通过 GitHub Actions 发布，真实后端及网页登录流程验收通过。完整验收见 [audit/production_acceptance.json](audit/production_acceptance.json)，详细记录见 `audit/live_backend_check.json`、`audit/live_browser_check.json`。
 
 - 正式网址：<https://pb21000283.github.io/brain-mri-review/>
 - 代码仓库：<https://github.com/PB21000283/brain-mri-review>
@@ -173,7 +173,7 @@ python3 tests/browser_check.py
 
 - 正式数据通过私有 Storage 和数据库行级权限提供给已开通账号；未登录者不能读取题库或题图。公开 GitHub 仅包含程序、占位演示素材与无凭据的验收摘要。
 - 本次通过 Supabase 集成创建数据库迁移及 Edge Functions。`supabase/review-admin/index.ts` 为永久账号管理接口：校验真实登录会话与数据库管理员角色，仅能开通医生。
-- `scripts/cloud_bootstrap.ts`、`scripts/bootstrap_client.py` 是本次导入时使用的临时辅助工具。辅助入口绑定指定题库、令牌哈希及到期时间，验收后关闭。服务端密钥始终留在 Supabase 运行环境中，未下载到本机或前端。
+- `scripts/cloud_bootstrap.ts`、`scripts/bootstrap_client.py` 是本次导入时使用的临时辅助工具。辅助入口绑定指定题库、令牌哈希及到期时间；验收后部署 `scripts/cloud_setup_disabled.ts`，使该入口始终返回 410。服务端密钥始终留在 Supabase 运行环境中，未下载到本机或前端。
 - 服务级“允许新用户注册”开关未通过本次集成修改；网页无自行注册入口。即使绕过界面注册，缺少管理员建立的有效 profile 和任务分配也无法读取题库。项目所有者可在 Supabase Authentication 中关闭该开关。当前用户名账号无需邮件确认回调。
 - `tests/live_backend_check.py` 会创建临时 QA 账号并写入标记的测试评价，核对全部题目字段和所有图片哈希。`tests/live_browser_check.py` 使用真实网站与真实 Supabase 验证用户流程。二者只用于部署验收；执行后必须运行 `python3 scripts/bootstrap_client.py cleanup-tests`，再关闭临时入口。入口关闭后不要直接重跑这些一次性验收脚本。
 - 尚无真实医生评价；技术验收不表示题库已经通过医学质检。医生评价请由医生本人完成。

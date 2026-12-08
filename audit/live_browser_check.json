@@ -1,0 +1,20 @@
+{
+  "checked_at_utc": "2026-12-08T07:18:40.908765+00:00",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "status": "passed",
+  "real_backend": true,
+  "http_mocking": false,
+  "checks": [
+    "Public Pages website uses real Supabase; full 2000 questions, five tasks, English then Chinese, private image renders",
+    "Real draft and submission persist across refresh and logout/login; submit-and-next and own CSV export pass",
+    "Last question N2000, image enlargement and mobile layout pass",
+    "Second QA doctor sees only assigned 854 IMI questions and no first-doctor reviews",
+    "Real doctor01 and doctor02 log in, each sees all 2000 questions; zero real doctor reviews created",
+    "Administrator sees independent QA reviews and exports their correct identity, state and versions as JSON",
+    "Administrator creates a temporary doctor through the live website; generated credentials log in and receive all 2000 questions without admin role"
+  ],
+  "browser_errors": [],
+  "qa_cleanup_pending": false,
+  "real_physician_reviews_created": 0,
+  "qa_cleaned_at_utc": "2026-12-08T07:23:07.181097+00:00"
+}
