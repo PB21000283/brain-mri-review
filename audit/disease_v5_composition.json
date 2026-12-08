@@ -5,7 +5,7 @@
   "unique_patients": 123,
   "all_selected_disease_labelled_studies_report_reviewed": 53,
   "independent_physician_validated": false,
-  "composition_assertions_passed": 2916,
+  "composition_assertions_passed": 3276,
   "raw_and_added_labels_capped_at_less_than_half": true,
   "all_coexisting_labels_counted": true,
   "all_task_modality_cells_checked_by_question_and_patient": true,
@@ -231,8 +231,8 @@
   ],
   "source_996_study_modality_availability": {
     "T1w": 996,
-    "T2w": 990,
     "FLAIR": 921,
+    "T2w": 990,
     "SWI": 795,
     "MRA": 1
   },
