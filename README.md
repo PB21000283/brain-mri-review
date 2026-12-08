@@ -1,6 +1,6 @@
 # Brain Review · 脑影像题库医生质检
 
-这是 2,000 题脑影像题库的医生质检网站。医生登录后，查看原始题图、英文及中文题目和待核对的参考答案，填写结构化评价；管理员可以汇总和导出结果。
+这是 2,000 题脑影像题库的医生质检网站。医生登录后，查看原始题图、英文及中文题目和待核对的参考答案，只判断参考答案是正确、错误或无法确定；管理员可以汇总和导出结果。
 
 **当前状态：真实 Supabase 后端已启用，完整 2,000 题和 1,144 张题图已上传；已创建 2 个医生账号及 1 个管理员账号。** 正式前端已通过 GitHub Actions 发布，真实后端及网页登录流程验收通过。完整验收见 [audit/production_acceptance.json](audit/production_acceptance.json)，详细记录见 `audit/live_backend_check.json`、`audit/live_browser_check.json`。
 
@@ -10,11 +10,13 @@
 - 初始密码仅保存于部署服务器的 `.local/physician-accounts.json`（仅文件所有者可读写），不提交 GitHub。请分别交付账号，首次登录后点击“修改密码”。
 - 之前的 `audit/github_deployment.json` 是两题演示版本的历史记录，不能代表正式版本验收。
 
+当前界面已简化为单项答案判断，中文在英文上方。新版验收见 `audit/answer_only_offline.json` 和 `audit/answer_only_browser_check.json`；早期上线验收记录保留原界面的历史状态。
+
 ## 使用方式
 
 - 医生：账号（或邮箱）与密码登录 → 选择任务 → 查看影像和题目 → 保存草稿或提交 → 下次继续。提供密码修改、未保存提醒、图像缩放/亮度/大图、按题号搜索及本人评价 CSV 导出。
-- 质检维度：图像可判读性、参考答案正确性、题干/选项质量、题型匹配、左右方位、中英文一致性、综合处理建议。参考答案有误时填写建议答案和理由；允许“无法确定”和“需会诊”。
-- 管理员：网页“质检汇总 → 开通医生账号”可创建新医生，默认分配全部题目；后台脚本可调整五类任务中的任意组合。网页可查看医生进度、题目覆盖数、处理建议并导出全部 CSV / JSON。医生互相看不到评价，避免互相影响。
+- 医生仅需判断“参考答案是否正确”：**正确 / 错误 / 无法确定**。不再要求评价其他维度、填写建议答案或说明理由。中文题目和选项显示在英文上方。选择后点击“提交并下一题”，也可以保存草稿。
+- 管理员：网页“质检汇总 → 开通医生账号”可创建新医生，默认分配全部题目；后台脚本可调整五类任务中的任意组合。网页可查看医生进度、题目覆盖数、三种答案判断并导出全部 CSV / JSON。医生互相看不到评价，避免互相影响。
 - 修改已提交评价会增加版本并保留 `review_history`；不覆盖历史。提交状态按当前版本统计。需要双医生独立评审时，将同一题型同时分配给两人。
 
 ## 架构与边界
@@ -66,7 +68,7 @@ ssh -L 4173:127.0.0.1:4173 用户名@服务器地址
 
 然后在自己电脑打开 `http://127.0.0.1:4173`。这是完整题库的本地演示，评价仍不计为正式质检。不要把这个 `dist/` 直接公开发布；其 `local-data/images` 指向本机数据。正式部署始终由 GitHub Actions 重新构建。
 
-题库版本 `brain-mri-2000-v3`，独立题数 2,000，图像 1,144 张；每题先英文后中文，不按语言重复计算题数。IMI 854、ASI 679、AS 293、LL 143、LFD 31。左右语义与原题库一致，保留原图方位标注，不镜像图像。
+题库版本 `brain-mri-2000-v3`，独立题数 2,000，图像 1,144 张；每题先中文后英文，不按语言重复计算题数。IMI 854、ASI 679、AS 293、LL 143、LFD 31。左右语义与原题库一致，保留原图方位标注，不镜像图像。
 
 ## 3. 配置正式 Supabase 后端
 
@@ -146,7 +148,7 @@ git push -u origin main
 
 `reviews` 每个“医生 × 题库版本 × 题目”保留一个当前版本；`review_history` 保存每次成功写入的不可由医生更改的历史版本。服务器生成医生身份、时间及版本号，前端不能指定他人身份。
 
-管理员网页导出包含题库 ID、question_id、可读题号、任务类别、医生 ID/名称、状态、版本、服务器保存时间和所有评价字段。草稿也导出，并明确标记 `draft`。CSV 做了公式注入转义，JSON 保留原始字符串。正式记录存储在 Supabase 数据库；请按项目规则定期导出备份。历史审计记录可在 Supabase 中查询/导出。
+管理员网页导出包含题库 ID、question_id、可读题号、任务类别、医生 ID/名称、状态、版本、服务器保存时间和所有评价字段。草稿也导出，并明确标记 `draft`。新版仅写入 `answer_assessment`（`correct` / `incorrect` / `uncertain`）。既有记录和历史版本保留；导出旧记录时保留其原有附加列，新记录不会自动补造旧维度。CSV 做了公式注入转义，JSON 保留原始字符串。正式记录存储在 Supabase 数据库；请按项目规则定期导出备份。历史审计记录可在 Supabase 中查询/导出。
 
 题库一旦进入评审，不要原地修改题干、图片或参考答案。需要新版本时，用新的 `--dataset` 导入，并更新配置 `datasetId`，保留旧评价与原版本的关联。
 
@@ -157,7 +159,7 @@ npm test
 python3 -m py_compile scripts/*.py
 ```
 
-`tests/core.test.mjs` 检查提交必填、答案修正、无法确定、筛选及导出。`tests/rls.test.mjs` 在本地 PGlite（PostgreSQL）中实际执行 schema 和权限策略，检查匿名拒绝、分配限制、医生互相隔离、禁止角色提升、停用账号、图片权限、提交校验、冲突保护及历史记录。
+`tests/core.test.mjs` 检查单项必填、三种判断、汇总口径、筛选及导出。`tests/rls.test.mjs` 在本地 PGlite（PostgreSQL）中实际执行 schema 和权限策略，检查匿名拒绝、分配限制、医生互相隔离、禁止角色提升、停用账号、图片权限、提交校验、冲突保护及历史记录。
 
 浏览器测试需要 Python Playwright + Chromium。先准备完整本地预览并启动 4173 端口，再运行：
 
@@ -175,7 +177,7 @@ python3 tests/browser_check.py
 - 本次通过 Supabase 集成创建数据库迁移及 Edge Functions。`supabase/review-admin/index.ts` 为永久账号管理接口：校验真实登录会话与数据库管理员角色，仅能开通医生。
 - `scripts/cloud_bootstrap.ts`、`scripts/bootstrap_client.py` 是本次导入时使用的临时辅助工具。辅助入口绑定指定题库、令牌哈希及到期时间；验收后部署 `scripts/cloud_setup_disabled.ts`，使该入口始终返回 410。服务端密钥始终留在 Supabase 运行环境中，未下载到本机或前端。
 - 服务级“允许新用户注册”开关未通过本次集成修改；网页无自行注册入口。即使绕过界面注册，缺少管理员建立的有效 profile 和任务分配也无法读取题库。项目所有者可在 Supabase Authentication 中关闭该开关。当前用户名账号无需邮件确认回调。
-- `tests/live_backend_check.py` 会创建临时 QA 账号并写入标记的测试评价，核对全部题目字段和所有图片哈希。`tests/live_browser_check.py` 使用真实网站与真实 Supabase 验证用户流程。二者只用于部署验收；执行后必须运行 `python3 scripts/bootstrap_client.py cleanup-tests`，再关闭临时入口。入口关闭后不要直接重跑这些一次性验收脚本。
+- `tests/live_backend_check.py` 会创建临时 QA 账号并写入标记的测试评价，核对全部题目字段和所有图片哈希。`tests/live_browser_check.py` 使用真实网站与真实 Supabase 验证初始上线流程。新版单项判断使用 `tests/answer_only_browser_check.py`，通过已有管理员接口创建独立临时 QA 账号，完成后按本机 `.local/answer-only-qa.json` 的精确身份清理其测试记录和账号；不复用真实医生身份填写评价。二者只用于部署验收；执行后必须运行 `python3 scripts/bootstrap_client.py cleanup-tests`，再关闭临时入口。入口关闭后不要直接重跑这些一次性验收脚本。
 - 尚无真实医生评价；技术验收不表示题库已经通过医学质检。医生评价请由医生本人完成。
 
 前端不需要、也不会复用之前 Selective Revision 的模型 API 密钥。

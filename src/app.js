@@ -1,4 +1,4 @@
-import { TASKS,FIELDS,emptyPayload,validate,escapeHTML as h,filterQuestions,exportCSV,statusOf } from './core.js';
+import { TASKS,FIELDS,emptyPayload,validate,escapeHTML as h,filterQuestions,exportCSV,statusOf,assessmentCounts } from './core.js';
 import { Backend,DemoBackend } from './api.js';
 const $=id=>document.getElementById(id);
 const state={questions:[],reviews:{},filtered:[],current:null,dirty:false,busy:false,filters:{task:'',status:'',search:''},imageToken:0,imageUrls:new Map(),zoom:100,overview:null};
@@ -7,14 +7,14 @@ const statusLabels={todo:'待评价',draft:'草稿',submitted:'已提交'};
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
 function errorText(error){
   const message=String(error?.message||'操作失败');
-  if(message.includes('REVIEW_CONFLICT'))return '此题已在其他窗口更新。当前填写内容仍保留，请先复制备注，再刷新页面核对最新版本。';
+  if(message.includes('REVIEW_CONFLICT'))return '此题已在其他窗口更新。当前填写内容仍保留，请记下当前选择，再刷新页面核对最新版本。';
   if(/Invalid login credentials/i.test(message))return '账号或密码不正确。';
   if(/fetch|network|timeout/i.test(message))return '连接失败，内容尚未保存。请检查网络后重试。';
   return message;
 }
 function current(){return state.questions.find(q=>q.question_id===state.current);}
 function canLeave(){return !state.busy && (!state.dirty || window.confirm('此题有尚未保存的评价。离开将丢弃这些修改，是否继续？'));}
-function payload(){const p=emptyPayload();for(const [key]of FIELDS)p[key]=$('review-form').querySelector(`input[name="${key}"]:checked`)?.value||'';p.notes=$('notes').value;p.suggested_answer=$('suggested-answer').value;return p;}
+function payload(){const p=emptyPayload();for(const [key]of FIELDS)p[key]=$('review-form').querySelector(`input[name="${key}"]:checked`)?.value||'';return p;}
 function savedText(){const r=state.reviews[state.current];return r?`${api.demo?'本地演示已保存':'服务器已保存'} · ${new Date(r.updated_at).toLocaleString('zh-CN')} · 第 ${r.revision} 版`:'尚未保存评价';}
 function setDirty(value){state.dirty=value;$('save-state').textContent=value?'有未保存的修改，请保存草稿或提交':savedText();$('save-state').classList.toggle('dirty',value);}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -55,12 +55,10 @@ function showQuestion(id){
   $('question-number').textContent=q.review_id;$('question-task').textContent=TASKS[q.task_code]?.[0]||q.task_code;
   const status=statusOf(state.reviews[id]);$('question-status').textContent=statusLabels[status];$('question-status').className=`pill ${status}`;
   $('plane-label').textContent=({axial:'轴位 · Axial',coronal:'冠状位 · Coronal',sagittal:'矢状位 · Sagittal'}[q.plane]||q.plane||'');
-  $('question-content').innerHTML=['en','zh'].map(lang=>`<div class="language-block" lang="${lang==='zh'?'zh-CN':'en'}"><div class="language-label">${lang==='en'?'ENGLISH':'简体中文'}</div><p class="question-text">${h(q[`question_${lang}`])}</p><ol class="question-options">${Object.entries(q[`options_${lang}`]).map(([key,text])=>`<li class="${key===q.answer?'reference':''}"><span class="option-letter">${h(key)}</span><span>${h(text)}</span>${key===q.answer?`<span class="answer-tag">${lang==='en'?'Reference':'参考答案'}</span>`:''}</li>`).join('')}</ol></div>`).join('');
-  $('rating-fields').innerHTML=FIELDS.map(([key,label,options],i)=>`<fieldset class="rating-field"><legend><span>${String(i+1).padStart(2,'0')}</span>${h(label)}</legend><div class="rating-options">${options.map(([v,t])=>`<label><input type="radio" name="${key}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`).join('');
-  $('suggested-answer').innerHTML='<option value="">请选择（可留空）</option>'+Object.entries(q.options_zh).map(([k,t])=>`<option value="${h(k)}">${h(k)} · ${h(t)}</option>`).join('')+'<option value="uncertain">无法确定 / 不存在合适选项</option>';
+  $('question-content').innerHTML=['zh','en'].map(lang=>`<div class="language-block" lang="${lang==='zh'?'zh-CN':'en'}"><div class="language-label">${lang==='en'?'ENGLISH':'简体中文'}</div><p class="question-text">${h(q[`question_${lang}`])}</p><ol class="question-options">${Object.entries(q[`options_${lang}`]).map(([key,text])=>`<li class="${key===q.answer?'reference':''}"><span class="option-letter">${h(key)}</span><span>${h(text)}</span>${key===q.answer?`<span class="answer-tag">${lang==='en'?'Reference':'参考答案'}</span>`:''}</li>`).join('')}</ol></div>`).join('');
+  $('rating-fields').innerHTML=FIELDS.map(([key,label,options])=>`<fieldset class="rating-field"><legend>${h(label)}</legend><div class="rating-options">${options.map(([v,t])=>`<label><input type="radio" name="${key}" value="${v}"><span>${t}</span></label>`).join('')}</div></fieldset>`).join('');
   const p={...emptyPayload(),...state.reviews[id]?.payload};
   for(const [key]of FIELDS){const input=[...$('review-form').querySelectorAll(`input[name="${key}"]`)].find(i=>i.value===p[key]);if(input)input.checked=true;}
-  $('notes').value=p.notes;$('suggested-answer').value=p.suggested_answer;
   setDirty(false);state.zoom=100;$('brightness').value=100;applyImageTransform();renderImage(q);
 }
 function changeFilter(){if(!state.filtered.some(q=>q.question_id===state.current)){showQuestion(state.filtered[0]?.question_id||null);}else renderSidebar();}
@@ -91,8 +89,8 @@ function clearSession(){
   ++state.imageToken;for(const url of state.imageUrls.values())if(url.startsWith('blob:'))URL.revokeObjectURL(url);state.imageUrls.clear();
   state.questions=[];state.reviews={};state.current=null;state.dirty=false;state.overview=null;state.filters={task:'',status:'',search:''};$('search').value='';$('status-filter').value='';
   $('workspace').hidden=true;$('admin-screen').hidden=true;$('login-screen').hidden=false;$('doctor-name').textContent='';
-  $('password').value='';$('question-content').replaceChildren();$('rating-fields').replaceChildren();$('notes').value='';$('question-image').removeAttribute('src');$('large-image').removeAttribute('src');$('image-dialog').close();
-  $('question-list').replaceChildren();$('admin-content').replaceChildren();$('suggested-answer').replaceChildren();$('password-form').reset();$('password-dialog').close();$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('create-doctor-dialog').close();state.user=null;state.profile=null;
+  $('password').value='';$('question-content').replaceChildren();$('rating-fields').replaceChildren();$('question-image').removeAttribute('src');$('large-image').removeAttribute('src');$('image-dialog').close();
+  $('question-list').replaceChildren();$('admin-content').replaceChildren();$('password-form').reset();$('password-dialog').close();$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('create-doctor-dialog').close();state.user=null;state.profile=null;
   for(const id of ['logout','admin-btn','password-btn'])$(id).hidden=true;
 }
 async function showAdmin(){
@@ -101,8 +99,8 @@ async function showAdmin(){
   try{
     const overview=await api.overview();if(!userId||state.user?.id!==userId)return;state.overview=overview;$('workspace').hidden=true;$('admin-screen').hidden=false;
     const rows=overview.reviews,submitted=rows.filter(r=>r.status==='submitted'),unique=new Set(submitted.map(r=>r.question_id));
-    const problematic=submitted.filter(r=>r.payload.verdict!=='accept');
-    $('admin-content').innerHTML=`<div class="stat-grid">${[[rows.length,'已保存评价（含草稿）'],[submitted.length,'已提交评价'],[unique.size,'已覆盖题目'],[problematic.length,'建议修改 / 剔除 / 会诊']].map(([v,l])=>`<div class="stat-box"><strong>${v}</strong><span>${l}</span></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>医生</th><th>已提交</th><th>草稿</th><th>可保留</th><th>修改</th><th>剔除</th><th>会诊</th></tr></thead><tbody>${overview.profiles.map(p=>{const mine=rows.filter(r=>r.doctor_id===p.id),done=mine.filter(r=>r.status==='submitted');return `<tr><td>${h(p.display_name)}</td><td>${done.length}</td><td>${mine.length-done.length}</td>${['accept','revise','exclude','uncertain'].map(v=>`<td>${done.filter(r=>r.payload.verdict===v).length}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div><p class="subtle">“已提交评价”按医生 × 题目计数；“已覆盖题目”按独立题目去重。此处是医生质检记录，不是模型实验指标。</p>`;
+    const counts=assessmentCounts(rows);
+    $('admin-content').innerHTML=`<div class="stat-grid">${[[rows.length,'已保存评价（含草稿）'],[submitted.length,'已提交评价'],[unique.size,'已覆盖题目'],[counts.incorrect,'参考答案判为错误']].map(([v,l])=>`<div class="stat-box"><strong>${v}</strong><span>${l}</span></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>医生</th><th>已提交</th><th>草稿</th><th>正确</th><th>错误</th><th>无法确定</th></tr></thead><tbody>${overview.profiles.map(p=>{const mine=rows.filter(r=>r.doctor_id===p.id),done=mine.filter(r=>r.status==='submitted');return `<tr><td>${h(p.display_name)}</td><td>${done.length}</td><td>${mine.length-done.length}</td>${['correct','incorrect','uncertain'].map(v=>`<td>${assessmentCounts(mine)[v]}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div><p class="subtle">“已提交评价”按医生 × 题目计数；“已覆盖题目”按独立题目去重。此处是医生质检记录，不是模型实验指标。</p>`;
   }catch(e){toast(errorText(e));}finally{$('admin-btn').disabled=false;}
 }
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-error').textContent='';$('login-submit').disabled=true;try{await enter(await api.login($('email').value.trim(),$('password').value));$('password').value='';}catch(error){$('login-error').textContent=errorText(error);}finally{$('login-submit').disabled=false;}});
@@ -134,7 +132,7 @@ try{
   $('login-form').hidden=api.demo;$('demo-enter').hidden=!api.demo;
   if(api.demo){$('login-help').textContent='体验影像查看与评价流程。演示评价仅保存在当前浏览器。';$('account-help').textContent='演示无需账号；正式医生账号由管理员创建。';}
   else{
-    api.client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')setTimeout(()=>{if(state.dirty){$('form-error').textContent='登录已失效，未保存内容仍在此处，请先复制备注后重新登录。';toast('登录已失效，请先保留未保存内容，再退出重新登录。');}else clearSession();},0);});
+    api.client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')setTimeout(()=>{if(state.dirty){$('form-error').textContent='登录已失效，未保存的选择仍在此处，请记下后重新登录。';toast('登录已失效，请先保留未保存内容，再退出重新登录。');}else clearSession();},0);});
     const user=await api.session();if(user)await enter(user);
   }
 }catch(e){$('login-error').textContent=errorText(e);$('mode-badge').textContent='配置待检查';}

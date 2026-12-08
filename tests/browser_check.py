@@ -18,7 +18,7 @@ manifest=json.loads((a.bundle/'manifest.json').read_text())
 checks=[]
 
 def fill_good(page):
-    for key,value in {'image_quality':'clear','answer_assessment':'correct','question_quality':'clear','task_match':'match','laterality':'na','translation':'consistent','verdict':'accept'}.items():
+    for key,value in {'answer_assessment':'correct'}.items():
         page.locator(f'input[name="{key}"][value="{value}"]').check(force=True)
 
 with sync_playwright() as p:
@@ -33,21 +33,23 @@ with sync_playwright() as p:
     assert '2000' in page.locator('#total-count').inner_text()
     assert page.locator('#question-number').inner_text()=='N0001'
     assert page.locator('#task-nav button').count()==6
-    assert page.locator('.language-block').first.get_attribute('lang')=='en'
+    assert page.locator('.language-block').first.get_attribute('lang')=='zh-CN'
     assert page.locator('.answer-tag').count()==2
     page.screenshot(path=str(shots/'desktop.png'),full_page=True)
-    checks.append('Full 2000-question dataset and five task categories; English precedes Chinese')
+    checks.append('Full 2000-question dataset and five task categories; Chinese precedes English; only three answer judgments')
     page.locator('#submit-review').click()
     assert '请填写' in page.locator('#form-error').inner_text()
-    fill_good(page);page.locator('#notes').fill('BROWSER TEST ONLY; <script>not executed</script>')
+    fill_good(page)
+    assert page.locator('#review-form input[type=radio]').count()==3
+    assert page.locator('#notes, #suggested-answer').count()==0
     page.locator('#save-draft').click();page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
     page.reload(wait_until='networkidle');page.locator('#demo-enter').click()
     page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
-    assert 'BROWSER TEST ONLY' in page.locator('#notes').input_value()
+    assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
     page.locator('#submit-review').click();page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0002'")
     assert page.locator('#completed-count').inner_text()=='1'
     checks.append('Validation, draft persistence after reload, submit-and-next, independent completed count')
-    page.locator('#notes').fill('unsaved')
+    page.locator('input[name=answer_assessment][value=incorrect]').check(force=True)
     page.once('dialog',lambda d:d.dismiss())
     page.locator('#next-question').click();assert page.locator('#question-number').inner_text()=='N0002'
     page.once('dialog',lambda d:d.accept())
@@ -60,7 +62,7 @@ with sync_playwright() as p:
     with page.expect_download() as download:
         page.locator('#export-own').click()
     downloaded=Path(download.value.path()).read_text(encoding='utf-8-sig')
-    assert 'BROWSER TEST ONLY' in downloaded and 'submitted' in downloaded
+    assert 'correct' in downloaded and 'submitted' in downloaded and 'verdict' not in downloaded
     checks.append('Unsaved-edit guard, N2000 search, original image decoding, zoom, large view, CSV export')
     page.locator('#admin-btn').click();page.locator('#admin-content table').wait_for();page.screenshot(path=str(shots/'overview.png'),full_page=True)
     page.locator('#back-review').click();page.locator('#search').fill('');page.wait_for_timeout(450)
@@ -118,21 +120,21 @@ with sync_playwright() as p:
     assert '2000' in page.locator('#total-count').inner_text()
     assert page.locator('#admin-btn').is_hidden()
     assert mock['question_pages']==5, mock
-    fill_good(page);page.locator('#notes').fill('MOCK API TEST; preserved on failure');page.locator('#save-draft').click()
+    fill_good(page);page.locator('#save-draft').click()
     page.wait_for_function("()=>document.querySelector('#form-error').textContent.includes('连接失败')")
-    assert page.locator('#notes').input_value()=='MOCK API TEST; preserved on failure'
+    assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
     assert not mock['reviews']
     page.locator('#save-draft').click();page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
     page.reload(wait_until='networkidle');page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
-    assert page.locator('#notes').input_value()=='MOCK API TEST; preserved on failure'
+    assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
     mock['reviews'][rows[0]['question_id']]['revision']=2
-    page.locator('#notes').fill('conflict unsaved');page.locator('#save-draft').click()
+    page.locator('input[name=answer_assessment][value=incorrect]').check(force=True);page.locator('#save-draft').click()
     page.wait_for_function("()=>document.querySelector('#form-error').textContent.includes('其他窗口')")
-    assert page.locator('#notes').input_value()=='conflict unsaved'
+    assert page.locator('input[name=answer_assessment][value=incorrect]').is_checked()
     page.locator('#password-btn').click();page.locator('#new-password').fill('new-synthetic-password');page.locator('#confirm-password').fill('new-synthetic-password');page.locator('#password-form button[type="submit"]').click();page.locator('#password-dialog').wait_for(state='hidden')
     assert mock['password_changed']
     page.once('dialog',lambda d:d.accept());page.locator('#logout').click();page.locator('#login-screen').wait_for(state='visible')
-    assert page.locator('#notes').input_value()==''
+    assert page.locator('#rating-fields input').count()==0
     assert not errors, errors
     checks.append('Mocked cloud: login error, SDK session restoration, 2000-row pagination, private image download, server failure preserves input, retry, revision conflict, password change, logout cleanup')
     context.close();browser.close()

@@ -27,12 +27,12 @@ with sync_playwright() as p:
     assert 'DEMO-01' in page.locator('#question-number').inner_text()
     assert page.locator('#question-image').evaluate('i=>i.naturalWidth>0')
     assert '演示' in page.locator('#demo-notice').inner_text()
-    page.locator('#notes').fill('AUTOMATED PUBLIC DEMO CHECK ONLY')
+    page.locator('input[name=answer_assessment][value=uncertain]').check(force=True)
     page.locator('#save-draft').click()
     page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
     page.reload(wait_until='networkidle');page.locator('#demo-enter').click()
     page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
-    assert page.locator('#notes').input_value()=='AUTOMATED PUBLIC DEMO CHECK ONLY'
+    assert page.locator('input[name=answer_assessment][value=uncertain]').is_checked()
     with page.expect_download() as download:
         page.locator('#export-own').click()
     assert download.value.suggested_filename.startswith('DEMO-')

@@ -35,9 +35,7 @@ def image_ready(page):
     page.wait_for_function("()=>{const i=document.querySelector('#question-image');return i.complete&&i.naturalWidth>0&&!i.hidden}", timeout=60000)
 
 def fill_good(page):
-    for key, value in {'image_quality':'clear','answer_assessment':'correct',
-                       'question_quality':'clear','task_match':'match','laterality':'na',
-                       'translation':'consistent','verdict':'accept'}.items():
+    for key, value in {'answer_assessment':'correct'}.items():
         page.locator(f'input[name="{key}"][value="{value}"]').check(force=True)
 
 with sync_playwright() as p:
@@ -57,21 +55,20 @@ with sync_playwright() as p:
     assert page.locator('#demo-notice').is_hidden()
     assert page.locator('#admin-btn').is_hidden()
     assert page.locator('#task-nav button').count() == 6
-    assert page.locator('.language-block').first.get_attribute('lang') == 'en'
+    assert page.locator('.language-block').first.get_attribute('lang') == 'zh-CN'
     page.locator('#search').fill('N0002')
     page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0002'")
     image_ready(page)
     page.screenshot(path=str(shots/'production-desktop.png'), full_page=True)
-    checks.append('Public Pages website uses real Supabase; full 2000 questions, five tasks, English then Chinese, private image renders')
+    checks.append('Public Pages website uses real Supabase; full 2000 questions, five tasks, Chinese then English, private image renders')
 
     fill_good(page)
-    page.locator('#notes').fill('AUTOMATED BROWSER QA ONLY; WILL BE REMOVED')
     page.locator('#save-draft').click()
     page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
     page.reload(wait_until='networkidle')
     page.locator('#workspace').wait_for(state='visible', timeout=90000)
     page.wait_for_function("()=>document.querySelector('#question-status').textContent==='草稿'")
-    assert 'AUTOMATED BROWSER QA' in page.locator('#notes').input_value()
+    assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
     page.locator('#search').fill('')
     page.wait_for_timeout(400)
     page.locator('#submit-review').click()
@@ -80,7 +77,7 @@ with sync_playwright() as p:
     with page.expect_download() as download:
         page.locator('#export-own').click()
     exported = Path(download.value.path()).read_text(encoding='utf-8-sig')
-    assert 'AUTOMATED BROWSER QA' in exported and 'submitted' in exported
+    assert 'correct' in exported and 'submitted' in exported
     assert not download.value.suggested_filename.startswith('DEMO-')
     page.locator('#logout').click()
     page.locator('#login-screen').wait_for(state='visible')
@@ -88,7 +85,7 @@ with sync_playwright() as p:
     assert page.locator('#completed-count').inner_text() == '2'
     page.locator('#search').fill('N0002')
     page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0002'")
-    assert 'AUTOMATED BROWSER QA' in page.locator('#notes').input_value()
+    assert page.locator('input[name=answer_assessment][value=correct]').is_checked()
     checks.append('Real draft and submission persist across refresh and logout/login; submit-and-next and own CSV export pass')
     page.locator('#search').fill('N2000')
     page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N2000'")

@@ -12,3 +12,6 @@
 .image-tools label{white-space:nowrap;flex-shrink:0}
 
 #create-doctor-dialog{width:440px}#create-doctor-dialog h2{margin-bottom:20px}#create-doctor-dialog input{margin:6px 0 15px}#create-doctor-dialog label{font-size:12px}#doctor-credentials{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf7f3;border-radius:8px;padding:14px;font-size:12px;user-select:all}
+
+/* One answer judgment, with three clearly sized choices. */
+.rating-field legend{font-size:16px;margin-bottom:14px}.rating-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rating-options label>span{font-size:14px;padding:13px 8px;text-align:center}.form-intro{font-size:14px}.evaluation-card .save-actions button{font-size:14px}

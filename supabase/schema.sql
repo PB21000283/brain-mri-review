@@ -128,17 +128,13 @@ begin
   if exists(select 1 from jsonb_object_keys(p_payload) k where not (allowed ? k or k in ('notes','suggested_answer'))) then raise exception 'UNKNOWN_FIELD'; end if;
   for key in select jsonb_object_keys(allowed) loop
     if p_payload ? key and (jsonb_typeof(p_payload->key)<>'string' or ((p_payload->>key)<>'' and not (allowed->key ? (p_payload->>key)))) then raise exception 'INVALID_FIELD: %',key; end if;
-    if p_status='submitted' and coalesce(p_payload->>key,'')='' then raise exception 'REQUIRED_FIELD: %',key; end if;
+    if p_status='submitted' and key='answer_assessment' and coalesce(p_payload->>key,'')='' then raise exception 'REQUIRED_FIELD: %',key; end if;
   end loop;
-  if coalesce(jsonb_typeof(p_payload->'notes'),'')<>'string' or length(p_payload->>'notes')>6000 then raise exception 'INVALID_NOTES'; end if;
-  if coalesce(jsonb_typeof(p_payload->'suggested_answer'),'')<>'string' then raise exception 'INVALID_ANSWER'; end if;
+  -- Only answer_assessment is required. Optional legacy fields remain readable and
+  -- accepted for older open browser tabs; never invent values for removed fields.
+  if p_payload ? 'notes' and (jsonb_typeof(p_payload->'notes')<>'string' or length(p_payload->>'notes')>6000) then raise exception 'INVALID_NOTES'; end if;
+  if p_payload ? 'suggested_answer' and jsonb_typeof(p_payload->'suggested_answer')<>'string' then raise exception 'INVALID_ANSWER'; end if;
   if (p_payload->>'suggested_answer') not in ('','uncertain') and not (q.content->'options_en' ? (p_payload->>'suggested_answer')) then raise exception 'INVALID_ANSWER'; end if;
-  if p_status='submitted' then
-    if p_payload->>'answer_assessment'='incorrect' then
-      if p_payload->>'suggested_answer'='' or p_payload->>'suggested_answer'=q.content->>'answer' then raise exception 'CORRECTION_REQUIRED'; end if;
-    end if;
-    if (p_payload->>'answer_assessment'='incorrect' or p_payload->>'verdict' in ('revise','exclude')) and btrim(p_payload->>'notes')='' then raise exception 'NOTES_REQUIRED'; end if;
-  end if;
   if p_expected_revision=0 then
     begin
       insert into public.reviews(doctor_id,dataset_id,question_id,payload,status,revision)
