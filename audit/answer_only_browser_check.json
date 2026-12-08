@@ -1,0 +1,43 @@
+{
+  "checked_at_utc": "2026-12-08T08:04:28.412430+00:00",
+  "status": "passed",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "live_supabase": true,
+  "mock_http": false,
+  "question_count": 2000,
+  "checks": [
+    "All 2000 questions remain accessible; Chinese precedes English; only correct/incorrect/uncertain choices are shown",
+    "One-field draft is stored in Supabase and restored after refresh",
+    "All three judgments submit without additional fields or correction text; cloud responses and CSV contain the exact single-field choices",
+    "Saved choices can be reopened; mobile layout and logout pass",
+    "Administrator summary and JSON export use correct/incorrect/uncertain, with one submitted QA record in each category"
+  ],
+  "page_errors": [],
+  "qa_cleanup_pending": false,
+  "real_physician_reviews_written": 0,
+  "temporary_review_count": 3,
+  "qa_cleaned_at_utc": "2026-12-08T08:08:06.897991+00:00",
+  "remaining_temporary_accounts": 0,
+  "remaining_temporary_reviews": 0,
+  "remaining_temporary_history": 0,
+  "deployed_application_commit": "ab46e4324cf988c5927b5d7252a56c50618ef3ab",
+  "workflow": "https://github.com/PB21000283/brain-mri-review/actions/runs/48015887280",
+  "unit_and_postgres_tests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "database_migration": "simplify_answer_review",
+  "public_build_matches_tested_artifacts": true,
+  "project_advisor_warnings": [
+    {
+      "id": "auth_leaked_password_protection",
+      "description": "Auth leaked-password protection is disabled. This update does not change Auth configuration."
+    }
+  ],
+  "final_database_counts": {
+    "questions": 2000,
+    "profiles": 3,
+    "reviews": 0,
+    "review_history": 0
+  }
+}
