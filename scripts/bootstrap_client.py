@@ -2,6 +2,7 @@
 import argparse
 import concurrent.futures
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,8 @@ import urllib.parse
 
 ROOT=Path(__file__).resolve().parents[1]
 LOCAL=ROOT/'.local'
-def read_setup():return json.loads((LOCAL/'cloud-setup.json').read_text())
+SETUP_PATH=LOCAL/'cloud-setup.json'
+def read_setup():return json.loads(SETUP_PATH.read_text())
 def request(body=None,*,image=None,path=None,authorized=True):
     setup=read_setup();url=setup['url']
     headers={'Content-Type':'application/json'}
@@ -27,16 +29,16 @@ def request(body=None,*,image=None,path=None,authorized=True):
         except urllib.error.HTTPError as e:
             message=e.read().decode(errors='replace')[:600]
             if e.code not in [429,500,502,503,504] or attempt==3:raise RuntimeError(f'HTTP {e.code}: {message}') from None
-        except (urllib.error.URLError,TimeoutError):
+        except (urllib.error.URLError,TimeoutError,http.client.RemoteDisconnected,ConnectionResetError):
             if attempt==3:raise RuntimeError('Network failure after limited retries') from None
         time.sleep(2**attempt)
 
-def import_data():
-    bundle=LOCAL/'import';manifest=json.loads((bundle/'manifest.json').read_text());rows=json.loads((bundle/'questions.json').read_text())
+def import_data(bundle=None,progress=None):
+    bundle=bundle or LOCAL/'import';manifest=json.loads((bundle/'manifest.json').read_text());rows=json.loads((bundle/'questions.json').read_text())
     request({'action':'dataset','dataset':manifest['dataset']})
     for start in range(0,len(rows),100):request({'action':'questions','rows':rows[start:start+100]})
-    print('2000 question rows imported',flush=True)
-    progress=LOCAL/'cloud-image-progress.json'
+    print(f'{len(rows)} question rows imported',flush=True)
+    progress=progress or LOCAL/'cloud-image-progress.json'
     done=set(json.loads(progress.read_text())) if progress.exists() else set()
     jobs=[(path,info) for path,info in manifest['images'].items() if path not in done]
     def upload(item):
@@ -50,7 +52,7 @@ def import_data():
             try:done.add(f.result())
             except Exception as e:failed.append({'path':futures[f],'error':str(e)})
             tmp=progress.with_suffix('.tmp');tmp.write_text(json.dumps(sorted(done)));tmp.replace(progress)
-            if len(done)%100==0:print(f'Images: {len(done)}/1144',flush=True)
+            if len(done)%100==0:print(f'Images: {len(done)}/{len(manifest["images"])}',flush=True)
     print(json.dumps({'questions':len(rows),'uploaded_images':len(done),'failures':failed},ensure_ascii=False),flush=True)
     if failed:raise SystemExit(1)
 
@@ -70,8 +72,10 @@ def accounts():
     print(json.dumps({'created_or_reused':len(data['accounts']),'doctors':2,'admins':1,'credentials_file':str(destination)},ensure_ascii=False))
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('action',choices=['ping','import','accounts','cleanup-tests']);a=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('action',choices=['ping','import','accounts','cleanup-tests'])
+    parser.add_argument('--setup',type=Path,default=SETUP_PATH);parser.add_argument('--bundle',type=Path);parser.add_argument('--progress',type=Path);a=parser.parse_args()
+    SETUP_PATH=a.setup
     if a.action=='ping':print(json.dumps(request({'action':'ping'})))
-    elif a.action=='import':import_data()
+    elif a.action=='import':import_data(a.bundle,a.progress)
     elif a.action=='accounts':accounts()
     else:print(json.dumps(request({'action':'cleanup_tests'})))

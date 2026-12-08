@@ -55,7 +55,7 @@ export PATH=/tmp/brain-review-node/active/bin:$PATH
 
 ```bash
 python3 scripts/prepare_data.py \
-  --release /cpfs01/projects-HDD/cfff-afe2df89e32e_HDD/public/revision_omnialigned2000_v3_20261205/data/release_v3
+  --release /cpfs01/projects-HDD/cfff-afe2df89e32e_HDD/public/brain_mri_balanced340_v4_20261208
 python3 scripts/local_preview.py
 npm run preview
 ```
@@ -68,7 +68,7 @@ ssh -L 4173:127.0.0.1:4173 用户名@服务器地址
 
 然后在自己电脑打开 `http://127.0.0.1:4173`。这是完整题库的本地演示，评价仍不计为正式质检。不要把这个 `dist/` 直接公开发布；其 `local-data/images` 指向本机数据。正式部署始终由 GitHub Actions 重新构建。
 
-题库版本 `brain-mri-2000-v3`，独立题数 2,000，图像 1,144 张；每题先中文后英文，不按语言重复计算题数。IMI 854、ASI 679、AS 293、LL 143、LFD 31。左右语义与原题库一致，保留原图方位标注，不镜像图像。
+当前题库版本 `brain-mri-balanced-v4`：340 题，259 张图、214 个来源患者标识。IMI、ASI、AS、LL、LFD 各 68 题；每类 T1、T2、FLAIR、SWI 各 17 题。中文在英文上方，图边无方向字母和靶点标记；患者解剖左右由 native 仿射确认，轴位/冠状位图左为患者右侧。参考答案待医生独立确认。类内较宽分层数量最多差 1，具体细分类及其与模态交叉格并非全部等量。用户要求均衡优先，原每类 500 题目标已取消。
 
 ## 3. 配置正式 Supabase 后端
 

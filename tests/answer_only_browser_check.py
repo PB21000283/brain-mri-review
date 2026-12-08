@@ -18,11 +18,13 @@ from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--count',type=int,default=340)
+parser.add_argument('--id-prefix',default='V4-')
 parser.add_argument('--url',default='https://pb21000283.github.io/brain-mri-review/')
 args=parser.parse_args()
 config=json.loads((ROOT/'config.local.json').read_text())
 admin=next(a for a in json.loads((ROOT/'.local/physician-accounts.json').read_text())['accounts'] if a['role']=='admin')
-qa_path=ROOT/'.local/answer-only-qa.json'
+qa_path=ROOT/'.local/balanced-v4-qa.json'
 assert not qa_path.exists(), 'Inspect and clean up the prior disposable QA account before starting another run'
 
 def private_save(data):
@@ -62,7 +64,7 @@ with sync_playwright() as p:
     page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('request',lambda r:payloads.append(r.post_data_json['p_payload']) if '/rest/v1/rpc/save_review' in r.url and r.method=='POST' else None)
     login(page,qa)
-    assert '2000' in page.locator('#total-count').inner_text()
+    assert str(args.count) in page.locator('#total-count').inner_text()
     assert [page.locator('.language-block').nth(i).get_attribute('lang') for i in range(2)]==['zh-CN','en']
     assert page.locator('#review-form fieldset').count()==1
     assert page.locator('#review-form input[type=radio]').count()==3
@@ -73,7 +75,7 @@ with sync_playwright() as p:
     page.wait_for_function("()=>document.querySelector('#question-image').naturalWidth>0",timeout=60000)
     (ROOT/'audit/screenshots').mkdir(exist_ok=True)
     page.screenshot(path=str(ROOT/'audit/screenshots/answer-only-desktop.png'),full_page=True)
-    record('All 2000 questions remain accessible; Chinese precedes English; only correct/incorrect/uncertain choices are shown')
+    record(f'All {args.count} questions remain accessible; Chinese precedes English; only correct/incorrect/uncertain choices are shown')
 
     page.locator('input[name=answer_assessment][value=correct]').check(force=True)
     page.locator('#save-draft').click()
@@ -85,14 +87,14 @@ with sync_playwright() as p:
     record('One-field draft is stored in Supabase and restored after refresh')
 
     for index,value in enumerate(['correct','incorrect','uncertain'],1):
-        assert page.locator('#question-number').inner_text()==f'N{index:04d}'
+        assert page.locator('#question-number').inner_text()==f'{args.id_prefix}{index:04d}'
         page.locator(f'input[name=answer_assessment][value={value}]').check(force=True)
         with page.expect_response(lambda r:'/rest/v1/rpc/save_review' in r.url and r.request.method=='POST',timeout=60000) as response:
             page.locator('#submit-review').click()
         result=response.value
         assert result.status==200, ('Save failed',value,result.status)
         assert result.json()['payload']=={'answer_assessment':value}
-        page.wait_for_function(f"()=>document.querySelector('#question-number').textContent==='N{index+1:04d}'")
+        page.wait_for_function(f"()=>document.querySelector('#question-number').textContent==='{args.id_prefix}{index+1:04d}'")
     assert page.locator('#completed-count').inner_text()=='3'
     assert all(set(payload)=={'answer_assessment'} for payload in payloads)
     with page.expect_download() as download:page.locator('#export-own').click()
@@ -102,8 +104,8 @@ with sync_playwright() as p:
     assert 'verdict' not in exported[0] and 'notes' not in exported[0]
     record('All three judgments submit without additional fields or correction text; cloud responses and CSV contain the exact single-field choices')
 
-    page.locator('#search').fill('N0003')
-    page.wait_for_function("()=>document.querySelector('#question-number').textContent==='N0003'")
+    page.locator('#search').fill(args.id_prefix+'0003')
+    page.wait_for_function("n=>document.querySelector('#question-number').textContent===n",arg=args.id_prefix+"0003")
     assert page.locator('input[name=answer_assessment][value=uncertain]').is_checked()
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -128,8 +130,8 @@ with sync_playwright() as p:
     context.close();browser.close()
 
 result={'checked_at_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'status':'passed',
-        'url':args.url,'live_supabase':True,'mock_http':False,'question_count':2000,
+        'url':args.url,'live_supabase':True,'mock_http':False,'question_count':args.count,
         'checks':checks,'page_errors':errors,'qa_cleanup_pending':True,
         'real_physician_reviews_written':0,'temporary_review_count':3}
-(ROOT/'audit/answer_only_browser_check.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+(ROOT/'audit/balanced_v4_browser_check.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 print(json.dumps(result,ensure_ascii=False,indent=2))

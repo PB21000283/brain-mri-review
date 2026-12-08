@@ -28,7 +28,7 @@ def prepare(release, output, dataset):
         rows.append({'dataset_id': dataset, 'question_id': q['question_id'], 'review_id': q['review_id'],
                      'task_code': q['task_code'], 'image_path': remote_path,
                      'content': {key:q[key] for key in DISPLAY}})
-    manifest = {'dataset': {'id':dataset, 'title':'脑影像 2000 题 · 英中双语 v3',
+    manifest = {'dataset': {'id':dataset, 'title':f'脑影像 {len(rows)} 题 · 中英双语 · {dataset.rsplit("-", 1)[-1]}',
                            'source_sha256':hashlib.sha256(raw).hexdigest(), 'question_count':len(rows)},
                 'task_counts':dict(Counter(q['task_code'] for q in rows)), 'image_count':len(images),
                 'source':str(release.resolve()), 'images':images}
@@ -48,7 +48,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--release',type=Path,required=True)
     p.add_argument('--output',type=Path,default=Path('.local/import'))
-    p.add_argument('--dataset',default='brain-mri-2000-v3')
+    p.add_argument('--dataset',default='brain-mri-balanced-v4')
     a=p.parse_args()
     assert a.dataset.replace('-','').replace('_','').isalnum(), 'Dataset ID must be alphanumeric/dash/underscore'
     prepare(a.release,a.output,a.dataset)
