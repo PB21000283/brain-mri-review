@@ -1,0 +1,137 @@
+{
+  "checked_at_utc": "2026-12-08T08:41:05.487516+00:00",
+  "label": "after",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "measurement_location": "Linux project server; not a measurement from the physician network",
+  "real_network": true,
+  "network_throttling": false,
+  "question_count": 2000,
+  "reading_interval_ms": 1500,
+  "login_page_ms": 3234.86,
+  "login_to_first_image_ms": 5708.94,
+  "initial_question_requests": 4,
+  "initial_question": "N0001",
+  "next_image_median_ms": 43.86,
+  "next_image_max_ms": 62.27,
+  "navigation": [
+    {
+      "milliseconds": 51.18,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 41.06,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 43.88,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 43.83,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 43.52,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 62.27,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 43.53,
+      "images_completed_during_wait": 0
+    },
+    {
+      "milliseconds": 45.51,
+      "images_completed_during_wait": 0
+    }
+  ],
+  "random_jump_including_search_debounce_ms": 1132.36,
+  "request_durations": [
+    {
+      "category": "login",
+      "duration_ms": 1904.01
+    },
+    {
+      "category": "reviews",
+      "duration_ms": 717.49
+    },
+    {
+      "category": "profile",
+      "duration_ms": 792.3
+    },
+    {
+      "category": "questions",
+      "duration_ms": 1515.35
+    },
+    {
+      "category": "questions",
+      "duration_ms": 1058.86
+    },
+    {
+      "category": "questions",
+      "duration_ms": 1086.3
+    },
+    {
+      "category": "questions",
+      "duration_ms": 1241.3
+    },
+    {
+      "category": "image",
+      "duration_ms": 981.26
+    },
+    {
+      "category": "image",
+      "duration_ms": 1059.87
+    },
+    {
+      "category": "image",
+      "duration_ms": 1063.24
+    },
+    {
+      "category": "image",
+      "duration_ms": 820.64
+    },
+    {
+      "category": "image",
+      "duration_ms": 735.7
+    },
+    {
+      "category": "image",
+      "duration_ms": 820.08
+    },
+    {
+      "category": "image",
+      "duration_ms": 1153
+    },
+    {
+      "category": "image",
+      "duration_ms": 992.25
+    },
+    {
+      "category": "image",
+      "duration_ms": 1056.42
+    },
+    {
+      "category": "image",
+      "duration_ms": 819.61
+    },
+    {
+      "category": "image",
+      "duration_ms": 999.4
+    },
+    {
+      "category": "image",
+      "duration_ms": 772.15
+    },
+    {
+      "category": "image",
+      "duration_ms": 934.47
+    }
+  ],
+  "image_requests_completed": 13,
+  "filtered_question_buttons": 1,
+  "page_errors": [],
+  "physician_reviews_written": 0
+}

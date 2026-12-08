@@ -189,3 +189,5 @@ python3 tests/browser_check.py
 普通切题复用已有题目列表，只更新选中项及评价状态。发布时为 JS/CSS 加入内容版本参数，让刷新后的网页获取对应版本。
 
 `tests/latency_check.py` 是只读测速，不填写医生评价。优化前后使用新浏览器会话、同一服务器网络、连续 8 次切题，每题间隔 1.5 秒模拟读题。结果见 `audit/latency_before.json` 和 `audit/latency_after.json`；网络波动和医生所在网络会影响实际耗时。原始图片内容与题库权限不变。
+
+本次实测：连续切题等待中位数 **951 → 44 ms**（每题间隔 1.5 秒，共 8 次切题）；点登录至首图 **7.56 → 5.71 秒**；随机跳题 **1.25 → 1.13 秒**。这些是当前服务器网络下的一轮完整对比，不代表所有医生网络的固定耗时。完整限制及记录见 [audit/latency_comparison.json](audit/latency_comparison.json)。测速没有提交医生评价。

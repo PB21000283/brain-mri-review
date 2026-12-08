@@ -1,0 +1,40 @@
+{
+  "checked_at_utc": "2026-12-08T08:43:33.053044+00:00",
+  "status": "passed",
+  "url": "https://pb21000283.github.io/brain-mri-review/",
+  "application_commit": "59d27b2c9c9bb055c192f4be02165d344580b41b",
+  "workflow": "https://github.com/PB21000283/brain-mri-review/actions/runs/48021683905",
+  "scope": "Fresh browser sessions from the same Linux project server, real network, 8 sequential transitions, 1500 ms reading interval before each; not a guarantee for physician networks or rapid arbitrary jumps.",
+  "login_to_first_image_ms": {
+    "before": 7560.14,
+    "after": 5708.94
+  },
+  "next_image_median_ms": {
+    "before": 951.09,
+    "after": 43.86
+  },
+  "next_image_max_ms": {
+    "before": 4009.63,
+    "after": 62.27
+  },
+  "sequential_median_reduction_percent": 95.39,
+  "random_jump_ms": {
+    "before": 1248.82,
+    "after": 1132.36
+  },
+  "initial_question_requests": {
+    "before": 5,
+    "after": 4
+  },
+  "unit_tests_passed": 12,
+  "unit_tests_failed": 0,
+  "browser_regression_evidence": "audit/latency_offline.json",
+  "public_deployment_hash_verified": true,
+  "clinical_reviews_written": 0,
+  "image_bytes_or_dataset_changed": false,
+  "measurement_caveats": [
+    "Initial baseline attempt timed out while waiting for the first image; cause not determined. A subsequent complete baseline run is reported.",
+    "Cold-start and remote API latency fluctuate; prefetch helps sequential viewing while the doctor reads.",
+    "Before/after startup measurements each come from one completed run; sequential medians use 8 transitions per version."
+  ]
+}
