@@ -1,0 +1,20 @@
+{
+  "checked_at_utc": "2026-12-08T07:00:52.311896+00:00",
+  "status": "passed",
+  "live_backend_tested": true,
+  "question_count": 2000,
+  "image_count": 1144,
+  "image_bytes_verified": 65373162,
+  "checks": [
+    "Anonymous clients cannot read the question table",
+    "All 2000 remote question records exactly match sanitized local source",
+    "Task assignments enforced: IMI-only account sees 854; unassigned account sees zero",
+    "Real saves persist and version; conflicting updates rejected; another doctor cannot read/write reviews or promote role",
+    "Account provisioning endpoint rejects doctors and anonymous callers",
+    "Unassigned users and public storage URLs cannot read private images",
+    "All 1144 private images downloaded with a valid user session and SHA256 matched"
+  ],
+  "qa_accounts_are_temporary": true,
+  "qa_cleanup_pending": true,
+  "real_physician_reviews_created": 0
+}

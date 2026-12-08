@@ -10,3 +10,5 @@
 @media(max-width:640px){#task-nav button{font-size:12px}.question-text{font-size:15px}.question-options li{font-size:13px}.rating-options label>span{font-size:12px}}
 
 .image-tools label{white-space:nowrap;flex-shrink:0}
+
+#create-doctor-dialog{width:440px}#create-doctor-dialog h2{margin-bottom:20px}#create-doctor-dialog input{margin:6px 0 15px}#create-doctor-dialog label{font-size:12px}#doctor-credentials{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf7f3;border-radius:8px;padding:14px;font-size:12px;user-select:all}

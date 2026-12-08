@@ -83,7 +83,7 @@ async function save(status){
 async function enter(user){
   const {profile,questions,reviews}=await api.load(user);state.user=user;state.profile=profile;state.questions=questions;state.reviews=Object.fromEntries(reviews.map(r=>[r.question_id,r]));
   $('login-screen').hidden=true;$('workspace').hidden=false;$('admin-screen').hidden=true;$('doctor-name').textContent=profile.display_name;
-  $('logout').hidden=false;$('password-btn').hidden=api.demo;$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;$('dataset-label').textContent=config.datasetId;
+  $('logout').hidden=false;$('password-btn').hidden=api.demo;$('create-doctor').hidden=api.demo||profile.role!=='admin';$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;$('dataset-label').textContent=config.datasetId;
   let last;try{last=localStorage.getItem(`brain-review:last:${config.datasetId}:${user.id}`);}catch{}
   const first=questions.find(q=>q.question_id===last)||questions.find(q=>state.reviews[q.question_id]?.status!=='submitted')||questions[0];showQuestion(first?.question_id||null);
 }
@@ -92,7 +92,7 @@ function clearSession(){
   state.questions=[];state.reviews={};state.current=null;state.dirty=false;state.overview=null;state.filters={task:'',status:'',search:''};$('search').value='';$('status-filter').value='';
   $('workspace').hidden=true;$('admin-screen').hidden=true;$('login-screen').hidden=false;$('doctor-name').textContent='';
   $('password').value='';$('question-content').replaceChildren();$('rating-fields').replaceChildren();$('notes').value='';$('question-image').removeAttribute('src');$('large-image').removeAttribute('src');$('image-dialog').close();
-  $('question-list').replaceChildren();$('admin-content').replaceChildren();$('suggested-answer').replaceChildren();$('password-form').reset();$('password-dialog').close();state.user=null;state.profile=null;
+  $('question-list').replaceChildren();$('admin-content').replaceChildren();$('suggested-answer').replaceChildren();$('password-form').reset();$('password-dialog').close();$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('create-doctor-dialog').close();state.user=null;state.profile=null;
   for(const id of ['logout','admin-btn','password-btn'])$(id).hidden=true;
 }
 async function showAdmin(){
@@ -121,6 +121,9 @@ $('image-expand').addEventListener('click',()=>{$('large-image').src=$('question
 $('export-own').addEventListener('click',()=>exportRows(Object.values(state.reviews),'csv'));
 $('admin-btn').addEventListener('click',showAdmin);$('back-review').addEventListener('click',()=>{$('admin-screen').hidden=true;$('workspace').hidden=false;});
 $('admin-csv').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'csv',state.overview.profiles));$('admin-json').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'json',state.overview.profiles));
+$('create-doctor').addEventListener('click',()=>{$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('doctor-credentials').hidden=true;$('doctor-error').textContent='';$('doctor-create-submit').disabled=false;$('create-doctor-dialog').showModal();});
+$('doctor-close').addEventListener('click',()=>{$('doctor-credentials').textContent='';$('create-doctor-dialog').close();});
+$('create-doctor-form').addEventListener('submit',async e=>{e.preventDefault();$('doctor-create-submit').disabled=true;$('doctor-error').textContent='';try{const r=await api.createDoctor($('doctor-login').value,$('new-doctor-name').value);$('doctor-credentials').textContent=`账号：${r.login}\n初始密码：${r.initial_password}\n\n${r.notice}`;$('doctor-credentials').hidden=false;showAdmin();}catch(error){$('doctor-error').textContent=errorText(error);$('doctor-create-submit').disabled=false;}});
 $('password-btn').addEventListener('click',()=>{$('password-error').textContent='';$('password-form').reset();$('password-dialog').showModal();});$('password-close').addEventListener('click',()=>$('password-dialog').close());
 $('password-form').addEventListener('submit',async e=>{e.preventDefault();if($('new-password').value!==$('confirm-password').value){$('password-error').textContent='两次输入的密码不一致';return;}const b=e.submitter;b.disabled=true;try{await api.password($('new-password').value);$('password-dialog').close();$('password-form').reset();toast('密码已更新');}catch(error){$('password-error').textContent=errorText(error);}finally{b.disabled=false;}});
 window.addEventListener('beforeunload',e=>{if(state.dirty||state.busy){e.preventDefault();e.returnValue='';}});

@@ -1,6 +1,9 @@
 -- Run once in a new Supabase project using SQL Editor. Re-running is safe.
 -- Auth signup must ALSO be disabled in Authentication > Providers > Email.
 begin;
+create schema if not exists review_private;
+revoke all on schema review_private from public,anon;
+grant usage on schema review_private to authenticated,service_role;
 create table if not exists public.datasets (
   id text primary key,
   title text not null,
@@ -57,18 +60,18 @@ create table if not exists public.review_history (
   unique(doctor_id,dataset_id,question_id,revision)
 );
 
-create or replace function public.is_active_doctor() returns boolean language sql stable security definer
+create or replace function review_private.is_active_doctor() returns boolean language sql stable security definer
 set search_path = '' as $$ select exists(select 1 from public.profiles where id=(select auth.uid()) and active); $$;
-create or replace function public.is_review_admin() returns boolean language sql stable security definer
+create or replace function review_private.is_review_admin() returns boolean language sql stable security definer
 set search_path = '' as $$ select exists(select 1 from public.profiles where id=(select auth.uid()) and active and role='admin'); $$;
-create or replace function public.can_review(p_dataset text,p_task text) returns boolean language sql stable security definer
+create or replace function review_private.can_review(p_dataset text,p_task text) returns boolean language sql stable security definer
 set search_path = '' as $$
-  select public.is_active_doctor() and (public.is_review_admin() or exists(
+  select review_private.is_active_doctor() and (review_private.is_review_admin() or exists(
     select 1 from public.assignments where doctor_id=(select auth.uid()) and dataset_id=p_dataset and p_task=any(task_codes)
   ));
 $$;
-revoke all on function public.is_active_doctor(),public.is_review_admin(),public.can_review(text,text) from public;
-grant execute on function public.is_active_doctor(),public.is_review_admin(),public.can_review(text,text) to authenticated;
+revoke all on function review_private.is_active_doctor(),review_private.is_review_admin(),review_private.can_review(text,text) from public;
+grant execute on function review_private.is_active_doctor(),review_private.is_review_admin(),review_private.can_review(text,text) to authenticated;
 
 alter table public.datasets enable row level security;
 alter table public.profiles enable row level security;
@@ -83,28 +86,32 @@ grant usage,select on sequence public.review_history_id_seq to service_role;
 
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select to authenticated using (
-  public.is_review_admin() or (id=(select auth.uid()) and active)
+  review_private.is_review_admin() or (id=(select auth.uid()) and active)
 );
 drop policy if exists datasets_read on public.datasets;
 create policy datasets_read on public.datasets for select to authenticated using (
-  public.is_review_admin() or (public.is_active_doctor() and exists(select 1 from public.assignments a where a.dataset_id=id and a.doctor_id=(select auth.uid())))
+  review_private.is_review_admin() or (review_private.is_active_doctor() and exists(select 1 from public.assignments a where a.dataset_id=datasets.id and a.doctor_id=(select auth.uid())))
 );
 drop policy if exists questions_read on public.questions;
-create policy questions_read on public.questions for select to authenticated using (public.can_review(dataset_id,task_code));
+create policy questions_read on public.questions for select to authenticated using (review_private.can_review(dataset_id,task_code));
 drop policy if exists assignments_read on public.assignments;
 create policy assignments_read on public.assignments for select to authenticated using (
-  public.is_review_admin() or (public.is_active_doctor() and doctor_id=(select auth.uid()))
+  review_private.is_review_admin() or (review_private.is_active_doctor() and doctor_id=(select auth.uid()))
 );
 drop policy if exists reviews_read on public.reviews;
 create policy reviews_read on public.reviews for select to authenticated using (
-  public.is_review_admin() or (public.is_active_doctor() and doctor_id=(select auth.uid()))
+  review_private.is_review_admin() or (review_private.is_active_doctor() and doctor_id=(select auth.uid()))
 );
 drop policy if exists history_read on public.review_history;
-create policy history_read on public.review_history for select to authenticated using (public.is_review_admin());
+create policy history_read on public.review_history for select to authenticated using (review_private.is_review_admin());
+
+create index if not exists assignments_dataset_idx on public.assignments(dataset_id);
+create index if not exists reviews_dataset_question_idx on public.reviews(dataset_id,question_id);
+create index if not exists review_history_dataset_idx on public.review_history(dataset_id);
 
 -- A single authenticated RPC owns all writes. Caller cannot supply doctor_id,
 -- revision, timestamps, or modify someone else's record. History is append-only.
-create or replace function public.save_review(p_dataset_id text,p_question_id text,p_payload jsonb,p_status text,p_expected_revision integer)
+create or replace function review_private.save_review(p_dataset_id text,p_question_id text,p_payload jsonb,p_status text,p_expected_revision integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   q public.questions;
@@ -113,9 +120,9 @@ declare
   allowed jsonb := '{"image_quality":["clear","limited","unusable"],"answer_assessment":["correct","incorrect","uncertain"],"question_quality":["clear","needs_edit","invalid"],"task_match":["match","mismatch","uncertain"],"laterality":["consistent","inconsistent","na","uncertain"],"translation":["consistent","needs_edit","uncertain"],"verdict":["accept","revise","exclude","uncertain"]}'::jsonb;
   uid uuid := auth.uid();
 begin
-  if uid is null or not public.is_active_doctor() then raise exception 'ACCOUNT_INACTIVE' using errcode='42501'; end if;
+  if uid is null or not review_private.is_active_doctor() then raise exception 'ACCOUNT_INACTIVE' using errcode='42501'; end if;
   select * into q from public.questions where dataset_id=p_dataset_id and question_id=p_question_id;
-  if not found or not public.can_review(q.dataset_id,q.task_code) then raise exception 'QUESTION_NOT_ASSIGNED' using errcode='42501'; end if;
+  if not found or not review_private.can_review(q.dataset_id,q.task_code) then raise exception 'QUESTION_NOT_ASSIGNED' using errcode='42501'; end if;
   if p_status is null or p_status not in ('draft','submitted') or p_expected_revision is null or p_expected_revision<0
      or p_payload is null or jsonb_typeof(p_payload)<>'object' then raise exception 'INVALID_PAYLOAD'; end if;
   if exists(select 1 from jsonb_object_keys(p_payload) k where not (allowed ? k or k in ('notes','suggested_answer'))) then raise exception 'UNKNOWN_FIELD'; end if;
@@ -147,6 +154,12 @@ begin
   return to_jsonb(r);
 end;
 $$;
+revoke all on function review_private.save_review(text,text,jsonb,text,integer) from public,anon;
+grant execute on function review_private.save_review(text,text,jsonb,text,integer) to authenticated;
+create or replace function public.save_review(p_dataset_id text,p_question_id text,p_payload jsonb,p_status text,p_expected_revision integer)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select review_private.save_review(p_dataset_id,p_question_id,p_payload,p_status,p_expected_revision);
+$$;
 revoke all on function public.save_review(text,text,jsonb,text,integer) from public,anon;
 grant execute on function public.save_review(text,text,jsonb,text,integer) to authenticated;
 
@@ -155,7 +168,7 @@ values ('brain-review-private','brain-review-private',false,10485760,array['imag
 on conflict(id) do update set public=false;
 drop policy if exists brain_review_image_read on storage.objects;
 create policy brain_review_image_read on storage.objects for select to authenticated using (
-  bucket_id='brain-review-private' and exists(select 1 from public.questions q where q.image_path=name and public.can_review(q.dataset_id,q.task_code))
+  bucket_id='brain-review-private' and exists(select 1 from public.questions q where q.image_path=name and review_private.can_review(q.dataset_id,q.task_code))
 );
 -- Images/dataset import and account provisioning use server-only service_role.
 -- Neither anon nor authenticated has INSERT/UPDATE/DELETE policies on storage.

@@ -16,7 +16,7 @@ export class Backend {
     this.demo = false;
   }
   async session() { const {data,error}=await this.client.auth.getSession(); if(error)throw error; return data.session?.user; }
-  async login(email,password) { const {data,error}=await this.client.auth.signInWithPassword({email,password});if(error)throw error;return data.user; }
+  async login(email,password) { if(!email.includes('@'))email=email.toLowerCase()+'@brain-review.invalid';const {data,error}=await this.client.auth.signInWithPassword({email,password});if(error)throw error;return data.user; }
   async logout() { const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error; }
   async password(password) { const {error}=await this.client.auth.updateUser({password});if(error)throw error; }
   async load(user) {
@@ -47,6 +47,12 @@ export class Backend {
       allRows(()=>this.client.from('profiles').select('id,display_name,role,active').order('id')),
     ]);
     return {reviews,profiles};
+  }
+  async createDoctor(login,name) {
+    const {data,error}=await this.client.functions.invoke('review-admin',{body:{action:'create_doctor',login,name}});
+    if(error){let message='创建失败，请检查账号是否已存在';try{message=(await error.context.json()).error||message;}catch{}throw new Error(message);}
+    if(data?.error)throw new Error(data.error);
+    return data;
   }
 }
 export class DemoBackend {
