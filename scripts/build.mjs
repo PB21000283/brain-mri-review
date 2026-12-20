@@ -22,7 +22,10 @@ if (key.split('.').length === 3) {
 }
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
-await build({entryPoints: ['src/app.js'], bundle: true, format: 'esm', target: ['es2022'], outfile: 'dist/app.js', minify: true});
+const configJSON = JSON.stringify(config, null, 2);
+const configVersion = createHash('sha256').update(configJSON).digest('hex').slice(0,12);
+await build({entryPoints: ['src/app.js'], bundle: true, format: 'esm', target: ['es2022'], outfile: 'dist/app.js', minify: true,
+  define: { '__PORTAL_CONFIG_URL__': JSON.stringify('./config.json?v='+configVersion) }});
 for (const file of ['index.html', 'styles.css']) await cp(`src/${file}`, `dist/${file}`);
 let html=await readFile('dist/index.html','utf8');
 for(const name of ['app.js','styles.css']){
@@ -31,7 +34,7 @@ for(const name of ['app.js','styles.css']){
 }
 await writeFile('dist/index.html',html);
 await cp('assets', 'dist/assets', {recursive:true});
-await writeFile('dist/config.json', JSON.stringify(config, null, 2));
+await writeFile('dist/config.json', configJSON);
 await writeFile('dist/.nojekyll', '');
 if (config.demo) await cp('demo', 'dist/demo', { recursive: true });
 console.log(`构建完成：${config.demo ? '本地演示（不保存到服务器）' : '正式后端'} → dist/`);

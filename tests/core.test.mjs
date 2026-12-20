@@ -26,6 +26,16 @@ test('filters distinguish independent review states and bilingual search',()=>{
  assert.equal(filterQuestions(qs,{}, {task:'LL',search:'n0002'}).length,1);
  assert.equal(filterQuestions(qs,{}, {search:'序列'}).length,2);
 });
+test('final review numbers, source line references and stable IDs are independent',()=>{
+ const items=[{...q,review_id:'QC-0015',question_id:'abc001xyz',source_index:16},
+              {...q,review_id:'QC-0016',question_id:'bcd002xyz',source_index:17},
+              {...q,review_id:'QC-0160',question_id:'cde003xyz',source_index:170}];
+ for(const [search,index] of [['16',1],['#0016',1],['原16',0],['原题 17',1],['上游 170',2],['ABC001xyz',0],['qc-0160',2]]){
+   assert.deepEqual(filterQuestions(items,{}, {search}), [items[index]]);
+ }
+ assert.deepEqual(filterQuestions(items,{}, {search:'原15'}),[]);
+ assert.match(exportCSV(items),/"review_id","source_index","task_code"/);
+});
 test('CSV quotes, newlines and spreadsheet formulas are safe; HTML is escaped',()=>{
  const csv=exportCSV([{payload:{notes:'=HYPERLINK("bad")\nnew line'}}]);
  assert.ok(csv.includes('"\'=HYPERLINK(""bad"")\nnew line"'));

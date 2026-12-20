@@ -10,8 +10,8 @@ source=Path('.local/font/NotoSansSC.ttf')
 font=TTFont(source)
 if 'fvar' in font:font=instantiateVariableFont(font,{'wght':400},inplace=True)
 text=''.join(p.read_text() for p in Path('src').glob('*') if p.suffix in ('.js','.html','.css'))
-bundle=Path('.local/import/preview.json')
-if bundle.exists():text+=bundle.read_text()
+for bundle in Path('.local').glob('import*/preview.json'):
+    text+=bundle.read_text()
 text+=''.join(chr(i) for i in range(32,127))
 options=subset.Options();options.flavor='woff';options.name_IDs=['*'];options.name_legacy=True;options.name_languages=['*']
 subsetter=subset.Subsetter(options=options);subsetter.populate(text=text);subsetter.subset(font)

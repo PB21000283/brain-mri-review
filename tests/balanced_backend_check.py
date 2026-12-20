@@ -7,16 +7,19 @@ import json
 from pathlib import Path
 import urllib.error
 import urllib.request
+import time
 
 ROOT=Path(__file__).resolve().parents[1]
 config=json.loads((ROOT/'config.local.json').read_text())
 parser=argparse.ArgumentParser()
 parser.add_argument('--bundle',type=Path,default=ROOT/'.local/import-v5')
 parser.add_argument('--output',type=Path,default=ROOT/'audit/disease_v5_backend_check.json')
+parser.add_argument('--all-images',action='store_true')
 args=parser.parse_args()
 bundle=args.bundle
 manifest=json.loads((bundle/'manifest.json').read_text())
 expected=json.loads((bundle/'questions.json').read_text())
+assert manifest['dataset']['id']==config['datasetId'] and len(expected)==manifest['dataset']['question_count']
 accounts=json.loads((ROOT/'.local/physician-accounts.json').read_text())['accounts']
 
 def request(path,token=None,body=None):
@@ -45,18 +48,31 @@ for account in accounts:
     result['checks'].append(account['login']+f': all {len(expected)} remote questions exactly match sanitized source')
 
 # Sample one item for every task/modality cell, without exposing source metadata online.
-source=[json.loads(s) for s in (Path(manifest['source'])/'questions.jsonl').read_text().splitlines()]
+source=[json.loads(s) for s in (Path(manifest['source'])/manifest.get('source_file','questions.jsonl')).read_text().splitlines()]
 by_id={q['question_id']:q for q in expected};seen=set();paths=set()
 for q in source:
+    if q['question_id'] not in by_id:continue
     pair=q['task_code'],q['effective_sequence']
     if pair not in seen:seen.add(pair);paths.add(by_id[q['question_id']]['image_path'])
+if args.all_images:paths=set(manifest['images'])
 def inspect(path):
-    status,data=request('/storage/v1/object/authenticated/brain-review-private/'+path,token)
-    assert status==200 and hashlib.sha256(data).hexdigest()==manifest['images'][path]['sha256']
-    return path
-with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(inspect,sorted(paths)))
+    for attempt in range(4):
+        try:
+            status,data=request('/storage/v1/object/authenticated/brain-review-private/'+path,token)
+            if status==200:
+                assert hashlib.sha256(data).hexdigest()==manifest['images'][path]['sha256']
+                return path
+            if status not in (429,500,502,503,504):raise AssertionError(f'Storage read failed: {status}')
+        except (urllib.error.URLError,TimeoutError,ConnectionError):
+            if attempt==3:raise
+        time.sleep(2**attempt)
+    raise RuntimeError('Image verification failed after bounded retries')
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    for n,_ in enumerate(pool.map(inspect,sorted(paths)),1):
+        if n%100==0:print(f'Verified {n}/{len(paths)}',flush=True)
 result['checks'].append('Private image downloads match the source SHA256 for all sampled task/modality cells')
 result['sampled_task_modality_cells']=len(seen);result['unique_remote_images_sampled']=len(paths)
+result['verified_all_images']=len(paths)==len(manifest['images'])
 path=next(iter(paths));status,_=request('/storage/v1/object/brain-review-private/'+path)
 assert status in (400,401,403,404),'Unauthenticated image endpoint unexpectedly allowed download'
 status,_=request('/functions/v1/brain-review-setup',body={'action':'ping'})

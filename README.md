@@ -1,22 +1,16 @@
 # Brain Review · 脑影像题库医生质检
 
-这是脑影像题库的医生质检网站，当前为 220 题的模态与疾病组成均衡版。医生登录后，查看原始题图、英文及中文题目和待核对的参考答案，只判断参考答案是正确、错误或无法确定；管理员可以汇总和导出结果。
+[打开医生质控工作台](https://pb21000283.github.io/brain-mri-review/)。当前为外部 866 题，共 672 张不同切片，包含 6 类任务。医生独立判断参考答案是否正确，可选择正确、错误或无法确定。登录后可继续已保存的进度。
 
-**当前题库：`brain-mri-disease-v5`，220 题、148 张题图；2 个医生账号及 1 个管理员账号继续使用。** 本版验收见 `audit/disease_v5_backend_check.json`、`audit/disease_v5_browser_check.json`、`audit/disease_v5_composition.json`。旧版 `production_acceptance.json` 等记录仅代表当时版本。
+正式版本为 `brain-mri-external866-v8`。按最终纳入表顺序编号为 `QC-0001` 至 `QC-0866`，显示原 1,000 题中的行号。输入 `15` 或 `原16` 均可定位到第 15 题。也支持稳定 ID 和题干关键词。
 
-- 正式网址：<https://pb21000283.github.io/brain-mri-review/>
-- 代码仓库：<https://github.com/PB21000283/brain-mri-review>
-- 医生登录名：`doctor01`、`doctor02`，各自均可评审当前全部 220 题；管理员：`admin`。
-- 初始密码仅保存于部署服务器的 `.local/physician-accounts.json`（仅文件所有者可读写），不提交 GitHub。请分别交付账号，首次登录后点击“修改密码”。
-- 之前的 `audit/github_deployment.json` 是两题演示版本的历史记录，不能代表正式版本验收。
-
-当前界面已简化为单项答案判断，中文在英文上方。单项表单的历史验收见 `audit/answer_only_offline.json` 和 `audit/answer_only_browser_check.json`；本次新版验收文件以 `disease_v5` 开头。
+任务分布为序列识别 155、解剖结构识别 156、解剖功能理解 139、异常筛查 132、病灶定位 160、病灶特征描述 124。保留原图、双语题干、选项顺序及待评答案。老版本的进度分开保存。本次不混入其他题库或未入选的 134 道题。
 
 ## 使用方式
 
 - 医生：账号（或邮箱）与密码登录 → 选择任务 → 查看影像和题目 → 保存草稿或提交 → 下次继续。提供密码修改、未保存提醒、图像缩放/亮度/大图、按题号搜索及本人评价 CSV 导出。
 - 医生仅需判断“参考答案是否正确”：**正确 / 错误 / 无法确定**。不再要求评价其他维度、填写建议答案或说明理由。中文题目和选项显示在英文上方。选择后点击“提交并下一题”，也可以保存草稿。
-- 管理员：网页“质检汇总 → 开通医生账号”可创建新医生，默认分配全部题目；后台脚本可调整五类任务中的任意组合。网页可查看医生进度、题目覆盖数、三种答案判断并导出全部 CSV / JSON。医生互相看不到评价，避免互相影响。
+- 管理员：网页“质检汇总 → 开通医生账号”可创建新医生，默认分配全部题目；后台脚本可调整六类任务中的任意组合。网页可查看医生进度、题目覆盖数、三种答案判断并导出全部 CSV / JSON。医生互相看不到评价，避免互相影响。
 - 修改已提交评价会增加版本并保留 `review_history`；不覆盖历史。提交状态按当前版本统计。需要双医生独立评审时，将同一题型同时分配给两人。
 
 ## 架构与边界
@@ -49,15 +43,16 @@ export PATH=/tmp/brain-review-node/active/bin:$PATH
 
 `/tmp` 是临时目录，服务器清理后请正常安装 Node 22+。
 
-## 2. 本地预览当前均衡题库
+## 2. 本地预览外部 866 题
 
 原始题库保持不变。以下脚本校验所有题号、选项及题图 SHA256，只提取显示所需字段，不导出患者/检查标识或原始医学文件路径给网页。生成的 `.local/` 与 `dist/` 均被 Git 忽略。
 
 ```bash
 python3 scripts/prepare_data.py \
-  --release /cpfs01/projects-HDD/cfff-afe2df89e32e_HDD/public/brain_mri_disease_balanced220_v5_20261209 \
-  --output .local/import-v5 --dataset brain-mri-disease-v5
-python3 scripts/local_preview.py --bundle .local/import-v5
+  --release "$STYLE_PAIR1000" \
+  --selection "../外部866题数据集说明.md" \
+  --output .local/import-external866 --dataset brain-mri-external866-v8
+python3 scripts/local_preview.py --bundle .local/import-external866
 npm run preview
 ```
 
@@ -69,7 +64,7 @@ ssh -L 4173:127.0.0.1:4173 用户名@服务器地址
 
 然后在自己电脑打开 `http://127.0.0.1:4173`。这是完整题库的本地演示，评价仍不计为正式质检。不要把这个 `dist/` 直接公开发布；其 `local-data/images` 指向本机数据。正式部署始终由 GitHub Actions 重新构建。
 
-当前题库版本 `brain-mri-disease-v5`：220 题，148 张图、123 个来源患者标识。IMI、ASI、AS、LL、LFD 各 44 题；每类 T1、T2、FLAIR、SWI 各 11 题。疾病大类和具体病名按全部共病计数，并核验题目与独立患者两个口径；仅看有疾病标签的病例时，各题型也无某类占一半。标签由来源报告支持，尚非独立医生确诊。中文在英文上方，图边无方向字母和靶点标记；患者解剖左右由 native 仿射确认，轴位/冠状位图左为患者右侧。参考答案待医生独立确认。类内较宽分层数量最多差 1，具体细分类及其与模态交叉格并非全部等量。用户要求均衡优先，原每类 500 题目标已取消。
+`STYLE_PAIR1000` 指向冻结的 v8 `style_pair1000` 目录。脚本先核对 `verification.json` 的上游哈希，再按表内顺序交叉检查稳定 ID、原行号、参考答案和影像 SHA-256。只将显示字段写入导入包。导出中的 `review_id` 为质控题号，`source_index` 为原序号，`question_id` 为稳定 ID。
 
 ## 3. 配置正式 Supabase 后端
 
@@ -90,10 +85,10 @@ export SUPABASE_SERVICE_ROLE_KEY
 导入数据（此前先执行第 2 节的 `prepare_data.py`）：
 
 ```bash
-python3 scripts/admin.py import --bundle .local/import
+python3 scripts/admin.py import --bundle .local/import-external866
 ```
 
-导入按图片内容哈希命名，可以中断后重跑；同一题库 ID 的源文件哈希不同会拒绝混用。完成后逐条核对服务器题目内容。导入约 62 MiB 题图，1,144 个图像请求，外加数据库请求；这不是模型实验，不调用任何大模型 API。
+本版导入 866 条题目和 672 张题图。导入程序按内容哈希检查图片和题目，拒绝同一题库 ID 下混用不同源文件。
 
 开通管理员与医生账号：
 
@@ -104,7 +99,7 @@ python3 scripts/admin.py create-user \
 
 python3 scripts/admin.py create-user \
   --email doctor01@example.org --name 医生01 \
-  --tasks IMI,ASI,AS,LL,LFD \
+  --tasks IMI,ASI,AFU,AS,LL,LFD \
   --credentials .local/credentials-doctor01.json
 ```
 
@@ -178,8 +173,8 @@ python3 tests/browser_check.py
 - 本次通过 Supabase 集成创建数据库迁移及 Edge Functions。`supabase/review-admin/index.ts` 为永久账号管理接口：校验真实登录会话与数据库管理员角色，仅能开通医生。
 - `scripts/cloud_bootstrap.ts`、`scripts/bootstrap_client.py` 是本次导入时使用的临时辅助工具。辅助入口绑定指定题库、令牌哈希及到期时间；验收后部署 `scripts/cloud_setup_disabled.ts`，使该入口始终返回 410。服务端密钥始终留在 Supabase 运行环境中，未下载到本机或前端。
 - 服务级“允许新用户注册”开关未通过本次集成修改；网页无自行注册入口。即使绕过界面注册，缺少管理员建立的有效 profile 和任务分配也无法读取题库。项目所有者可在 Supabase Authentication 中关闭该开关。当前用户名账号无需邮件确认回调。
-- `tests/balanced_backend_check.py --bundle .local/import-v5` 只读核对当前线上题库。`tests/answer_only_browser_check.py --count 220 --id-prefix V5-` 通过现有管理员接口创建独立临时 QA 账号，检查三项判断、恢复进度和导出。完成后按 `.local/disease-v5-qa.json` 的精确身份清理其评价、历史、任务分配和账号，不能删除其他医生记录。验收不需要重新开放导入入口。历史 `live_*` 脚本用于初次上线，不要直接用于新版。
-- 尚无真实医生评价；技术验收不表示题库已经通过医学质检。医生评价请由医生本人完成。
+- 只读验收可执行 `python3 tests/balanced_backend_check.py --bundle .local/import-external866 --all-images --output audit/external866_backend_check.json`。浏览器验收通过临时账号验证，使用 `tests/answer_only_browser_check.py --count 866 --id-prefix QC- --qa-file .local/external866-qa.json --output audit/external866_browser_check.json`。按临时身份清理测试记录和账号，保留医生本人评价。
+- 网站技术验收与医学质控分开。医学判断由医生本人填写。
 
 前端不需要、也不会复用之前 Selective Revision 的模型 API 密钥。
 

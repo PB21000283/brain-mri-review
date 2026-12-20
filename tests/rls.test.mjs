@@ -21,8 +21,8 @@ test('real PostgreSQL policy/RPC tests: isolation, validation, versions, history
  await db.exec(`insert into auth.users values ('${doctorA}'),('${doctorB}'),('${admin}'),('${unprovisioned}');
  insert into public.profiles values ('${doctorA}','Doctor A','doctor',true),('${doctorB}','Doctor B','doctor',true),('${admin}','Admin','admin',true);
  insert into public.datasets(id,title,source_sha256,question_count) values ('test','Synthetic test','testhash',2);
- insert into public.questions values ('test','q1','T1','IMI','test/image1.png','{"question_en":"Synthetic?","question_zh":"测试？","options_en":{"A":"one","B":"two"},"options_zh":{"A":"一","B":"二"},"answer":"A"}'),('test','q2','T2','LL','test/image2.png','{"question_en":"Test?","question_zh":"测试？","options_en":{"A":"one","B":"two"},"options_zh":{"A":"一","B":"二"},"answer":"B"}');
- insert into public.assignments values ('${doctorA}','test',array['IMI']),('${doctorB}','test',array['LL']);
+ insert into public.questions values ('test','q1','T1','IMI','test/image1.png','{"question_en":"Synthetic?","question_zh":"测试？","options_en":{"A":"one","B":"two"},"options_zh":{"A":"一","B":"二"},"answer":"A"}'),('test','q2','T2','AFU','test/image2.png','{"question_en":"Test?","question_zh":"测试？","options_en":{"A":"one","B":"two"},"options_zh":{"A":"一","B":"二"},"answer":"B"}');
+ insert into public.assignments values ('${doctorA}','test',array['IMI']),('${doctorB}','test',array['AFU']);
  insert into storage.objects(bucket_id,name) values ('brain-review-private','test/image1.png'),('brain-review-private','test/image2.png');`);
  const login=async id=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role authenticated');};
  const count=async table=>(await db.query(`select count(*)::int n from ${table}`)).rows[0].n;

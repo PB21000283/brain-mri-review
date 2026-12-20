@@ -3,8 +3,8 @@ const URL = Deno.env.get('SUPABASE_URL')!;
 const keys=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}');
 const client=createClient(URL,keys.default||Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 const ORIGIN='https://pb21000283.github.io';
-const TASKS=['IMI','ASI','AS','LL','LFD'];
-const DATASET='brain-mri-disease-v5';
+const TASKS=['IMI','ASI','AFU','AS','LL','LFD'];
+const DATASET='brain-mri-external866-v8';
 const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store','Vary':'Origin'};
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers});
 Deno.serve(async req=>{

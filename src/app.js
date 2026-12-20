@@ -19,7 +19,7 @@ function payload(){const p=emptyPayload();for(const [key]of FIELDS)p[key]=$('rev
 function savedText(){const r=state.reviews[state.current];return r?`${api.demo?'本地演示已保存':'服务器已保存'} · ${new Date(r.updated_at).toLocaleString('zh-CN')} · 第 ${r.revision} 版`:'尚未保存评价';}
 function setDirty(value){state.dirty=value;$('save-state').textContent=value?'有未保存的修改，请保存草稿或提交':savedText();$('save-state').classList.toggle('dirty',value);}
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function enriched(rows,profiles=[state.profile]){return rows.map(r=>{const q=state.questionById.get(r.question_id);return {...r,review_id:q?.review_id,task_code:q?.task_code,doctor_name:profiles.find(p=>p.id===r.doctor_id)?.display_name};});}
+function enriched(rows,profiles=[state.profile]){return rows.map(r=>{const q=state.questionById.get(r.question_id);return {...r,review_id:q?.review_id,source_index:q?.source_index,task_code:q?.task_code,doctor_name:profiles.find(p=>p.id===r.doctor_id)?.display_name};});}
 function filename(type){return `${api.demo?'DEMO-':''}${config.datasetId}-reviews-${new Date().toISOString().slice(0,10)}.${type}`;}
 function exportRows(rows,type,profiles){const data=enriched(rows,profiles);download(filename(type),type==='csv'?exportCSV(data):JSON.stringify({demo:api.demo,dataset_id:config.datasetId,exported_at:new Date().toISOString(),records:data},null,2),type==='csv'?'text/csv;charset=utf-8':'application/json');}
 function renderSidebar(){
@@ -60,15 +60,16 @@ function updateListButton(id){
 function applyImageTransform(){const img=$('question-image');img.style.width=`${state.zoom}%`;img.style.height=`${state.zoom}%`;img.style.filter=`brightness(${$('brightness').value}%)`;$('zoom-label').textContent=`${state.zoom}%`;}
 async function renderImage(q){
   const token=++state.imageToken;imageCache.setActive(q.image_path);
+  $('image-loading').hidden=false;$('image-retry').hidden=true;
   $('question-image').hidden=true;$('question-image').removeAttribute('src');$('image-message').hidden=false;$('image-message').textContent='正在加载题图…';$('image-expand').disabled=true;
   try{
     const url=await imageCache.get(q);if(token!==state.imageToken)return;
     const img=$('question-image');img.src=url;await img.decode();if(token!==state.imageToken)return;
-    img.hidden=false;$('image-message').hidden=true;$('image-expand').disabled=false;
+    img.hidden=false;$('image-loading').hidden=true;$('image-message').hidden=true;$('image-expand').disabled=false;
     const index=state.filtered.findIndex(item=>item.question_id===q.question_id);
     // Prefetch only nearby questions while the doctor reads the current one.
     for(const next of state.filtered.slice(index+1,index+4))imageCache.get(next,{prefetch:true}).catch(()=>{});
-  }catch(e){if(token===state.imageToken){$('image-message').textContent='题图加载失败，请检查网络或重新选择此题。';$('image-message').hidden=false;}}
+  }catch(e){if(token===state.imageToken){$('image-message').textContent='题图加载失败，请检查网络后重试。';$('image-message').hidden=false;$('image-retry').hidden=false;}}
 }
 
 function showQuestion(id){
@@ -76,6 +77,13 @@ function showQuestion(id){
   $('empty-state').hidden=!!q;$('question-workspace').hidden=!q;if(!q)return;
   try{localStorage.setItem(`brain-review:last:${config.datasetId}:${state.user.id}`,id);}catch{/* Optional position memory; does not affect saving. */}
   $('question-number').textContent=q.review_id;$('question-task').textContent=TASKS[q.task_code]?.[0]||q.task_code;
+  $('source-index').textContent=q.source_index?'原序号 '+q.source_index:'';
+  $('question-content').scrollTop=0;
+  const list=$('question-list'), button=state.listButtons.get(id);
+  if(button && list.clientHeight){
+    const y=button.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    if(y<0 || y+button.offsetHeight>list.clientHeight)list.scrollTop+=y-list.clientHeight/2;
+  }
   const status=statusOf(state.reviews[id]);$('question-status').textContent=statusLabels[status];$('question-status').className=`pill ${status}`;
   $('plane-label').textContent=({axial:'轴位 · Axial',coronal:'冠状位 · Coronal',sagittal:'矢状位 · Sagittal'}[q.plane]||q.plane||'');
   $('question-content').innerHTML=['zh','en'].map(lang=>`<div class="language-block" lang="${lang==='zh'?'zh-CN':'en'}"><div class="language-label">${lang==='en'?'ENGLISH':'简体中文'}</div><p class="question-text">${h(q[`question_${lang}`])}</p><ol class="question-options">${Object.entries(q[`options_${lang}`]).map(([key,text])=>`<li class="${key===q.answer?'reference':''}"><span class="option-letter">${h(key)}</span><span>${h(text)}</span>${key===q.answer?`<span class="answer-tag">${lang==='en'?'Reference':'参考答案'}</span>`:''}</li>`).join('')}</ol></div>`).join('');
@@ -85,7 +93,11 @@ function showQuestion(id){
   setDirty(false);state.zoom=100;$('brightness').value=100;applyImageTransform();renderImage(q);
 }
 function changeFilter(){if(!state.filtered.some(q=>q.question_id===state.current)){showQuestion(state.filtered[0]?.question_id||null);}else renderSidebar();}
-function navigate(step){if(!canLeave())return;const index=state.filtered.findIndex(q=>q.question_id===state.current);const next=state.filtered[index+step]||(!state.current?state.filtered[0]:null);if(next)showQuestion(next.question_id);}
+function advance(id){
+  showQuestion(id);
+  if($('question-workspace').getBoundingClientRect().top<0)$('question-workspace').scrollIntoView({block:'start'});
+}
+function navigate(step){if(!canLeave())return;const index=state.filtered.findIndex(q=>q.question_id===state.current);const next=state.filtered[index+step]||(!state.current?state.filtered[0]:null);if(next)advance(next.question_id);}
 async function save(status){
   if(state.busy||!current())return;
   const p=payload(),q=current(),error=validate(p,q,status);$('form-error').textContent=error||'';if(error){$('form-error').scrollIntoView({block:'center',behavior:'smooth'});return;}
@@ -95,8 +107,8 @@ async function save(status){
     const record=await api.save(q,p,status,state.reviews[q.question_id]?.revision||0);state.reviews[q.question_id]=record;state.reviewVersion++;updateListButton(q.question_id);setDirty(false);renderSidebar();
     $('question-status').textContent=statusLabels[status];$('question-status').className=`pill ${status}`;
     toast(status==='submitted'?'评价已提交':'草稿已保存');
-    if(status==='submitted'&&nextId)showQuestion(nextId);
-    else if(status==='submitted'&&!state.filtered.some(q=>q.question_id===state.current)&&state.filtered.length)showQuestion(state.filtered[0].question_id);
+    if(status==='submitted'&&nextId)advance(nextId);
+    else if(status==='submitted'&&!state.filtered.some(q=>q.question_id===state.current)&&state.filtered.length)advance(state.filtered[0].question_id);
     else if(status==='submitted')toast('评价已提交，已到当前列表末尾');
   }catch(e){$('form-error').textContent=errorText(e);setDirty(true);}
   finally{state.busy=false;for(const e of $('review-form').elements)e.disabled=false;renderSidebar();}
@@ -107,7 +119,9 @@ async function enter(user){
   imageCache.clear();++state.imageToken;state.sidebarSignature=null;state.listKey=null;state.questionById=new Map(questions.map(q=>[q.question_id,q]));
   state.user=user;state.profile=profile;state.questions=questions;state.reviews=Object.fromEntries(reviews.map(r=>[r.question_id,r]));
   $('login-screen').hidden=true;$('workspace').hidden=false;$('admin-screen').hidden=true;$('doctor-name').textContent=profile.display_name;
-  $('logout').hidden=false;$('password-btn').hidden=api.demo;$('create-doctor').hidden=api.demo||profile.role!=='admin';$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;$('dataset-label').textContent=config.datasetId;
+  $('logout').hidden=false;$('password-btn').hidden=api.demo;$('create-doctor').hidden=api.demo||profile.role!=='admin';$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;
+  $('dataset-label').textContent=!api.demo && config.datasetId==='brain-mri-external866-v8'?'外部 866 题':config.datasetId;
+  $('admin-dataset').textContent=$('dataset-label').textContent;
   let last;try{last=localStorage.getItem(`brain-review:last:${config.datasetId}:${user.id}`);}catch{}
   const first=questions.find(q=>q.question_id===last)||questions.find(q=>state.reviews[q.question_id]?.status!=='submitted')||questions[0];showQuestion(first?.question_id||null);
 }
@@ -143,6 +157,7 @@ $('prev-question').addEventListener('click',()=>navigate(-1));$('next-question')
 $('zoom-in').addEventListener('click',()=>{state.zoom=Math.min(300,state.zoom+25);applyImageTransform();});$('zoom-out').addEventListener('click',()=>{state.zoom=Math.max(50,state.zoom-25);applyImageTransform();});$('brightness').addEventListener('input',applyImageTransform);$('image-reset').addEventListener('click',()=>{state.zoom=100;$('brightness').value=100;applyImageTransform();});
 $('image-expand').addEventListener('click',()=>{$('large-image').src=$('question-image').src;$('image-dialog').showModal();});$('image-close').addEventListener('click',()=>$('image-dialog').close());
 $('export-own').addEventListener('click',()=>exportRows(Object.values(state.reviews),'csv'));
+$('image-retry').addEventListener('click',()=>{if(current())renderImage(current());});
 $('admin-btn').addEventListener('click',showAdmin);$('back-review').addEventListener('click',()=>{$('admin-screen').hidden=true;$('workspace').hidden=false;});
 $('admin-csv').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'csv',state.overview.profiles));$('admin-json').addEventListener('click',()=>state.overview&&exportRows(state.overview.reviews,'json',state.overview.profiles));
 $('create-doctor').addEventListener('click',()=>{$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('doctor-credentials').hidden=true;$('doctor-error').textContent='';$('doctor-create-submit').disabled=false;$('create-doctor-dialog').showModal();});
@@ -153,7 +168,12 @@ $('password-form').addEventListener('submit',async e=>{e.preventDefault();if($('
 window.addEventListener('beforeunload',e=>{if(state.dirty||state.busy){e.preventDefault();e.returnValue='';}});
 document.addEventListener('keydown',e=>{if($('workspace').hidden||document.querySelector('dialog[open]'))return;if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();save('submitted');}else if(!['INPUT','TEXTAREA','SELECT','BUTTON'].includes(e.target.tagName)){if(e.key==='ArrowRight')navigate(1);if(e.key==='ArrowLeft')navigate(-1);}});
 try{
-  const response=await fetch('./config.json');if(!response.ok)throw new Error('无法读取网站配置');config=await response.json();
+  const response=await fetch(__PORTAL_CONFIG_URL__,{cache:'no-store'});if(!response.ok)throw new Error('无法读取网站配置');config=await response.json();
+  if(!config.demo && config.datasetId==='brain-mri-external866-v8'){
+    $('release-summary').textContent='外部 866 题 · 6 类任务 · 中英双语';
+    $('search').placeholder='输入题号 15、原16 或关键词';
+    document.title='外部 866 题 · Brain Review 医生质控';
+  }
   api=config.demo?new DemoBackend(config):new Backend(config);imageCache=new ImageCache(q=>api.image(q));$('mode-badge').textContent=api.demo?'本地演示':'医生质检';
   $('login-form').hidden=api.demo;$('demo-enter').hidden=!api.demo;
   if(api.demo){$('login-help').textContent='体验影像查看与评价流程。演示评价仅保存在当前浏览器。';$('account-help').textContent='演示无需账号；正式医生账号由管理员创建。';}

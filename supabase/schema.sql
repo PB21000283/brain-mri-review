@@ -21,7 +21,7 @@ create table if not exists public.questions (
   dataset_id text not null references public.datasets(id),
   question_id text not null,
   review_id text not null,
-  task_code text not null check(task_code in ('IMI','ASI','AS','LL','LFD')),
+  task_code text not null check(task_code in ('IMI','ASI','AFU','AS','LL','LFD')),
   image_path text not null,
   content jsonb not null,
   primary key(dataset_id,question_id),
@@ -33,9 +33,9 @@ create index if not exists questions_image on public.questions(image_path);
 create table if not exists public.assignments (
   doctor_id uuid not null references public.profiles(id),
   dataset_id text not null references public.datasets(id),
-  task_codes text[] not null default array['IMI','ASI','AS','LL','LFD'],
+  task_codes text[] not null default array['IMI','ASI','AFU','AS','LL','LFD'],
   primary key(doctor_id,dataset_id),
-  check(cardinality(task_codes)>0 and task_codes <@ array['IMI','ASI','AS','LL','LFD'])
+  check(cardinality(task_codes)>0 and task_codes <@ array['IMI','ASI','AFU','AS','LL','LFD'])
 );
 create table if not exists public.reviews (
   doctor_id uuid not null references public.profiles(id),
