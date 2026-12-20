@@ -1,4 +1,4 @@
-import { TASKS,FIELDS,emptyPayload,validate,escapeHTML as h,filterQuestions,exportCSV,statusOf,assessmentCounts } from './core.js';
+import { TASKS,FIELDS,emptyPayload,validate,escapeHTML as h,filterQuestions,exportCSV,statusOf,assessmentCounts,dualReview,dualReviewCSV } from './core.js';
 import { Backend,DemoBackend } from './api.js';
 import { ImageCache } from './loading.js';
 const $=id=>document.getElementById(id);
@@ -137,6 +137,19 @@ function clearSession(){
   $('question-list').replaceChildren();$('admin-content').replaceChildren();$('password-form').reset();$('password-dialog').close();$('create-doctor-form').reset();$('doctor-credentials').textContent='';$('create-doctor-dialog').close();state.user=null;state.profile=null;
   for(const id of ['logout','admin-btn','password-btn'])$(id).hidden=true;
 }
+function showDualReview(overview){
+  const pair=dualReview(state.questions,overview);
+  if(!pair)return;
+  const {none,single,agree,differ}=pair.counts;
+  const stats=[[agree+differ,'已完成双审'],[single,'仅一人提交'],[none,'均未提交'],[differ,'双审中判断不同']];
+  const panel=document.createElement('section');
+  panel.id='dual-summary';
+  panel.innerHTML=`<div class="section-head"><h2>双重质检 · 共 ${pair.rows.length} 题</h2><button class="secondary" id="dual-csv">导出双审对照 CSV</button></div>
+    <div class="stat-grid">${stats.map(([v,l])=>`<div class="stat-box"><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>
+    <p>${pair.doctors.map(d=>h(d.display_name)).join(' 和 ')} 均提交后才计入双审。判断一致 ${agree} 题，判断不同 ${differ} 题。草稿不计入，无法确定也算一次判断。</p>`;
+  panel.querySelector('button').addEventListener('click',()=>download(filename('csv').replace('-reviews-','-dual-'),dualReviewCSV(pair),'text/csv;charset=utf-8'));
+  $('admin-content').prepend(panel);
+}
 async function showAdmin(){
   const userId=state.user?.id;
   $('admin-btn').disabled=true;
@@ -145,6 +158,7 @@ async function showAdmin(){
     const rows=overview.reviews,submitted=rows.filter(r=>r.status==='submitted'),unique=new Set(submitted.map(r=>r.question_id));
     const counts=assessmentCounts(rows);
     $('admin-content').innerHTML=`<div class="stat-grid">${[[rows.length,'已保存评价（含草稿）'],[submitted.length,'已提交评价'],[unique.size,'已覆盖题目'],[counts.incorrect,'参考答案判为错误']].map(([v,l])=>`<div class="stat-box"><strong>${v}</strong><span>${l}</span></div>`).join('')}</div><div class="table-wrap"><table><thead><tr><th>医生</th><th>已提交</th><th>草稿</th><th>正确</th><th>错误</th><th>无法确定</th></tr></thead><tbody>${overview.profiles.map(p=>{const mine=rows.filter(r=>r.doctor_id===p.id),done=mine.filter(r=>r.status==='submitted');return `<tr><td>${h(p.display_name)}</td><td>${done.length}</td><td>${mine.length-done.length}</td>${['correct','incorrect','uncertain'].map(v=>`<td>${assessmentCounts(mine)[v]}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div><p class="subtle">“已提交评价”按医生 × 题目计数；“已覆盖题目”按独立题目去重。此处是医生质检记录，不是模型实验指标。</p>`;
+    if(!api.demo && state.profile.role==='admin')showDualReview(overview);
   }catch(e){toast(errorText(e));}finally{$('admin-btn').disabled=false;}
 }
 $('login-form').addEventListener('submit',async e=>{e.preventDefault();$('login-error').textContent='';$('login-submit').disabled=true;try{$('login-submit').textContent='正在登录…';const user=await api.login($('email').value.trim(),$('password').value);$('login-submit').textContent='正在加载题目…';await enter(user);$('password').value='';}catch(error){$('login-error').textContent=errorText(error);}finally{$('login-submit').disabled=false;$('login-submit').textContent='登录工作台 →';}});
@@ -174,7 +188,7 @@ document.addEventListener('keydown',e=>{if($('workspace').hidden||document.query
 try{
   const response=await fetch(__PORTAL_CONFIG_URL__,{cache:'no-store'});if(!response.ok)throw new Error('无法读取网站配置');config=await response.json();
   if(!config.demo && config.datasetId==='brain-mri-external866-v8'){
-    $('release-summary').textContent='外部 866 题 · 6 类任务 · 登录后查看个人分配';
+    $('release-summary').textContent='外部 866 题 · 6 类任务 · 两位医生独立全量质检';
     $('search').placeholder='输入题号 15、原16 或关键词';
     document.title='外部 866 题 · Brain Review 医生质控';
   }

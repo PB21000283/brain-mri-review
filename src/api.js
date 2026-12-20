@@ -34,11 +34,12 @@ export class Backend {
     return data;
   }
   async overview() {
-    const [reviews,profiles]=await Promise.all([
+    const [reviews,profiles,assignments]=await Promise.all([
       allRows(options=>this.client.from('reviews').select('*',options).eq('dataset_id',this.config.datasetId).order('doctor_id').order('question_id')),
       allRows(options=>this.client.from('profiles').select('id,display_name,role,active',options).order('id')),
+      allRows(options=>this.client.from('assignments').select('doctor_id,task_codes,question_ids',options).eq('dataset_id',this.config.datasetId).order('doctor_id')),
     ]);
-    return {reviews,profiles};
+    return {reviews,profiles,assignments};
   }
   async createDoctor(login,name) {
     const {data,error}=await this.client.functions.invoke('review-admin',{body:{action:'create_doctor',login,name}});

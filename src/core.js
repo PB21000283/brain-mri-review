@@ -27,6 +27,37 @@ export function assessmentCounts(rows) {
   for(const row of rows){const answer=row.payload?.answer_assessment;if(row.status==='submitted'&&Object.hasOwn(counts,answer))counts[answer]++;}
   return counts;
 }
+// One row per question, using current reviews only. Never infer the pair from who submitted first.
+const assessmentLabels = new Map(FIELDS[0][2]);
+export function dualReview(questions, {profiles,assignments=[],reviews}) {
+  if (!questions.length) return null;
+  const full = new Set();
+  for (const a of assignments) {
+    const ids = a.question_ids===null ? null : new Set(a.question_ids);
+    if (questions.every(q=>a.task_codes.includes(q.task_code) && (!ids || ids.has(q.question_id)))) full.add(a.doctor_id);
+  }
+  const doctors = profiles.filter(p=>p.active && p.role==='doctor' && full.has(p.id))
+    .sort((a,b)=>a.display_name.localeCompare(b.display_name,'zh-CN') || a.id.localeCompare(b.id));
+  if (doctors.length!==2) return null;
+  const answers = doctors.map(p=>new Map(reviews
+    .filter(r=>r.doctor_id===p.id && r.status==='submitted' && assessmentLabels.has(r.payload?.answer_assessment))
+    .map(r=>[r.question_id, r.payload.answer_assessment])));
+  const counts={none:0,single:0,agree:0,differ:0};
+  const rows=questions.map(q=>{
+    const [a,b]=answers.map(m=>m.get(q.question_id));
+    const status=a && b ? (a===b?'agree':'differ') : (a || b?'single':'none');
+    counts[status]++;
+    return {q,a,b,status};
+  });
+  return {doctors,counts,rows};
+}
+export function dualReviewCSV({doctors,rows}) {
+  const labels={none:'均未提交',single:'仅一人提交',agree:'两人判断一致',differ:'两人判断不同'};
+  const header=['质控题号','原题号','题目 ID','任务',...doctors.map(d=>d.display_name+' 的判断'),'双审状态'];
+  const lines=rows.map(({q,a,b,status})=>[q.review_id,q.source_index,q.question_id,q.task_code,
+    assessmentLabels.get(a)??'未提交',assessmentLabels.get(b)??'未提交',labels[status]]);
+  return '\ufeff'+[header,...lines].map(line=>line.map(csvCell).join(',')).join('\r\n');
+}
 export function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }

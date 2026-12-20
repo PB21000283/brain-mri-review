@@ -6,7 +6,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 function pending(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
 
 test('counted pagination fetches all authorized rows in order with bounded concurrency, no empty tail request',async()=>{
-  for(const count of [0,31,854,2000,4100]){
+  for(const count of [0,31,854,866,1732,2000,4100]){
     let running=0,peak=0,requests=0;
     const rows=await allRows(options=>({range:async(from,to)=>{
       running++;peak=Math.max(peak,running);requests++;

@@ -78,6 +78,24 @@ test('real PostgreSQL policy/RPC tests: isolation, validation, versions, history
  await login(admin);
  assert.equal(await count('public.questions'),2);assert.equal(await count('storage.objects'),2);
  assert.equal(await count('public.reviews'),2);assert.equal(await count('public.review_history'),6);
+ // Switching to two full queues retains existing work and keeps answers independent.
+ await db.exec("reset role; update public.assignments set question_ids=null where dataset_id='test'");
+ for(const [id,added] of [[doctorA,'q2'],[doctorB,'q1']]){
+   await login(id);
+   assert.equal(await count('public.questions'),2);
+   assert.equal(await count('storage.objects'),2);
+   assert.equal(await count('public.reviews'),1);
+   const result=await save({answer_assessment:'incorrect'},'submitted',0,added);
+   assert.equal(result.revision,1);
+   assert.equal(result.doctor_id,id);
+   assert.equal(await count('public.reviews'),2);
+   assert.deepEqual((await db.query('select distinct doctor_id from public.reviews')).rows,[{doctor_id:id}]);
+ }
+ await login(admin);
+ assert.equal(await count('public.assignments'),2);
+ assert.equal(await count('public.reviews'),4);
+ assert.equal(await count('public.review_history'),8);
+ assert.equal(await count('(select question_id from public.reviews group by question_id having count(distinct doctor_id)=2) as paired'),2);
  await db.exec(`reset role;update public.profiles set active=false where id='${doctorA}'`);
  await login(doctorA);assert.equal(await count('public.questions'),0);assert.equal(await count('public.reviews'),0);assert.equal(await count('storage.objects'),0);await assert.rejects(()=>save(good,'submitted',3),/ACCOUNT_INACTIVE/);
  await db.close();
