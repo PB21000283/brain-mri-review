@@ -37,6 +37,8 @@ create table if not exists public.assignments (
   primary key(doctor_id,dataset_id),
   check(cardinality(task_codes)>0 and task_codes <@ array['IMI','ASI','AFU','AS','LL','LFD'])
 );
+-- NULL preserves the original task-wide assignment. An empty list grants no questions.
+alter table public.assignments add column if not exists question_ids text[];
 create table if not exists public.reviews (
   doctor_id uuid not null references public.profiles(id),
   dataset_id text not null,
@@ -73,6 +75,18 @@ $$;
 revoke all on function review_private.is_active_doctor(),review_private.is_review_admin(),review_private.can_review(text,text) from public;
 grant execute on function review_private.is_active_doctor(),review_private.is_review_admin(),review_private.can_review(text,text) to authenticated;
 
+create or replace function review_private.can_review_question(p_dataset text,p_task text,p_question text)
+returns boolean language sql stable security invoker set search_path = '' as $$
+  select review_private.is_review_admin() or (review_private.is_active_doctor() and exists(
+    select 1 from public.assignments a
+    where a.doctor_id=(select auth.uid()) and a.dataset_id=p_dataset
+      and p_task=any(a.task_codes)
+      and (a.question_ids is null or p_question=any(a.question_ids))
+  ));
+$$;
+revoke all on function review_private.can_review_question(text,text,text) from public,anon;
+grant execute on function review_private.can_review_question(text,text,text) to authenticated;
+
 alter table public.datasets enable row level security;
 alter table public.profiles enable row level security;
 alter table public.questions enable row level security;
@@ -93,7 +107,7 @@ create policy datasets_read on public.datasets for select to authenticated using
   review_private.is_review_admin() or (review_private.is_active_doctor() and exists(select 1 from public.assignments a where a.dataset_id=datasets.id and a.doctor_id=(select auth.uid())))
 );
 drop policy if exists questions_read on public.questions;
-create policy questions_read on public.questions for select to authenticated using (review_private.can_review(dataset_id,task_code));
+create policy questions_read on public.questions for select to authenticated using (review_private.can_review_question(dataset_id,task_code,question_id));
 drop policy if exists assignments_read on public.assignments;
 create policy assignments_read on public.assignments for select to authenticated using (
   review_private.is_review_admin() or (review_private.is_active_doctor() and doctor_id=(select auth.uid()))
@@ -122,7 +136,7 @@ declare
 begin
   if uid is null or not review_private.is_active_doctor() then raise exception 'ACCOUNT_INACTIVE' using errcode='42501'; end if;
   select * into q from public.questions where dataset_id=p_dataset_id and question_id=p_question_id;
-  if not found or not review_private.can_review(q.dataset_id,q.task_code) then raise exception 'QUESTION_NOT_ASSIGNED' using errcode='42501'; end if;
+  if not found or not review_private.can_review_question(q.dataset_id,q.task_code,q.question_id) then raise exception 'QUESTION_NOT_ASSIGNED' using errcode='42501'; end if;
   if p_status is null or p_status not in ('draft','submitted') or p_expected_revision is null or p_expected_revision<0
      or p_payload is null or jsonb_typeof(p_payload)<>'object' then raise exception 'INVALID_PAYLOAD'; end if;
   if exists(select 1 from jsonb_object_keys(p_payload) k where not (allowed ? k or k in ('notes','suggested_answer'))) then raise exception 'UNKNOWN_FIELD'; end if;
@@ -164,7 +178,7 @@ values ('brain-review-private','brain-review-private',false,10485760,array['imag
 on conflict(id) do update set public=false;
 drop policy if exists brain_review_image_read on storage.objects;
 create policy brain_review_image_read on storage.objects for select to authenticated using (
-  bucket_id='brain-review-private' and exists(select 1 from public.questions q where q.image_path=name and review_private.can_review(q.dataset_id,q.task_code))
+  bucket_id='brain-review-private' and exists(select 1 from public.questions q where q.image_path=name and review_private.can_review_question(q.dataset_id,q.task_code,q.question_id))
 );
 -- Images/dataset import and account provisioning use server-only service_role.
 -- Neither anon nor authenticated has INSERT/UPDATE/DELETE policies on storage.

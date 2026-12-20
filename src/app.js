@@ -8,6 +8,7 @@ const statusLabels={todo:'待评价',draft:'草稿',submitted:'已提交'};
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
 function errorText(error){
   const message=String(error?.message||'操作失败');
+  if(message.includes('QUESTION_NOT_ASSIGNED'))return '此题不在当前账号的任务中，评价未保存。请刷新页面查看最新分配。';
   if(message.includes('REVIEW_CONFLICT'))return '此题已在其他窗口更新。当前填写内容仍保留，请记下当前选择，再刷新页面核对最新版本。';
   if(/Invalid login credentials/i.test(message))return '账号或密码不正确。';
   if(/fetch|network|timeout/i.test(message))return '连接失败，内容尚未保存。请检查网络后重试。';
@@ -120,7 +121,10 @@ async function enter(user){
   state.user=user;state.profile=profile;state.questions=questions;state.reviews=Object.fromEntries(reviews.map(r=>[r.question_id,r]));
   $('login-screen').hidden=true;$('workspace').hidden=false;$('admin-screen').hidden=true;$('doctor-name').textContent=profile.display_name;
   $('logout').hidden=false;$('password-btn').hidden=api.demo;$('create-doctor').hidden=api.demo||profile.role!=='admin';$('admin-btn').hidden=profile.role!=='admin';$('demo-notice').hidden=!api.demo;
-  $('dataset-label').textContent=!api.demo && config.datasetId==='brain-mri-external866-v8'?'外部 866 题':config.datasetId;
+  const external=!api.demo && config.datasetId==='brain-mri-external866-v8';
+  const scoped=external && profile.role==='doctor' && questions.length<866;
+  $('dataset-label').textContent=scoped ? '我的 '+questions.length+' 题 · 全库 866 题' : (external?'外部 866 题':config.datasetId);
+  $('search').placeholder=scoped?'查找已分配的题号或关键词':'输入题号 15、原16 或关键词';
   $('admin-dataset').textContent=$('dataset-label').textContent;
   let last;try{last=localStorage.getItem(`brain-review:last:${config.datasetId}:${user.id}`);}catch{}
   const first=questions.find(q=>q.question_id===last)||questions.find(q=>state.reviews[q.question_id]?.status!=='submitted')||questions[0];showQuestion(first?.question_id||null);
@@ -170,7 +174,7 @@ document.addEventListener('keydown',e=>{if($('workspace').hidden||document.query
 try{
   const response=await fetch(__PORTAL_CONFIG_URL__,{cache:'no-store'});if(!response.ok)throw new Error('无法读取网站配置');config=await response.json();
   if(!config.demo && config.datasetId==='brain-mri-external866-v8'){
-    $('release-summary').textContent='外部 866 题 · 6 类任务 · 中英双语';
+    $('release-summary').textContent='外部 866 题 · 6 类任务 · 登录后查看个人分配';
     $('search').placeholder='输入题号 15、原16 或关键词';
     document.title='外部 866 题 · Brain Review 医生质控';
   }

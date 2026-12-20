@@ -58,6 +58,26 @@ test('real PostgreSQL policy/RPC tests: isolation, validation, versions, history
  await save(good,'submitted',0,'q2');assert.equal(await count('public.reviews'),1);
  await login(admin);assert.equal(await count('public.reviews'),2);assert.equal(await count('public.review_history'),4);assert.equal(await count('public.questions'),2);assert.equal(await count('storage.objects'),2);
  assert.deepEqual((await db.query('select payload from public.review_history where doctor_id=$1 and revision=1',[doctorA])).rows[0].payload,legacy);
+ // The two doctors now have the same task permissions but disjoint individual questions.
+ await db.exec("reset role; update public.assignments set question_ids=case when 'IMI'=any(task_codes) then array['q1'] else array['q2'] end, task_codes=array['IMI','AFU'] where dataset_id='test'");
+ for(const [id,own,other,image] of [[doctorA,'q1','q2','test/image1.png'],[doctorB,'q2','q1','test/image2.png']]){
+   await login(id);
+   assert.deepEqual((await db.query('select question_id from public.questions')).rows,[{question_id:own}]);
+   assert.deepEqual((await db.query('select name from storage.objects')).rows,[{name:image}]);
+   assert.equal(await count('public.assignments'),1);
+   await assert.rejects(()=>db.exec("update public.assignments set question_ids=null"),/permission denied/);
+   await assert.rejects(()=>save(good,'submitted',0,other),/QUESTION_NOT_ASSIGNED/);
+   await assert.rejects(()=>save({},'draft',0,other),/QUESTION_NOT_ASSIGNED/);
+   const update=await save(good,'submitted',id===doctorA?3:1,own);
+   assert.equal(update.question_id,own);
+ }
+ await db.exec("reset role; update public.assignments set question_ids='{}' where dataset_id='test'");
+ await login(doctorA);
+ assert.equal(await count('public.questions'),0);assert.equal(await count('storage.objects'),0);
+ await assert.rejects(()=>save(good,'submitted',4),/QUESTION_NOT_ASSIGNED/);
+ await login(admin);
+ assert.equal(await count('public.questions'),2);assert.equal(await count('storage.objects'),2);
+ assert.equal(await count('public.reviews'),2);assert.equal(await count('public.review_history'),6);
  await db.exec(`reset role;update public.profiles set active=false where id='${doctorA}'`);
  await login(doctorA);assert.equal(await count('public.questions'),0);assert.equal(await count('public.reviews'),0);assert.equal(await count('storage.objects'),0);await assert.rejects(()=>save(good,'submitted',3),/ACCOUNT_INACTIVE/);
  await db.close();

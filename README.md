@@ -2,7 +2,9 @@
 
 [打开医生质控工作台](https://pb21000283.github.io/brain-mri-review/)。当前为外部 866 题，共 672 张不同切片，包含 6 类任务。医生独立判断参考答案是否正确，可选择正确、错误或无法确定。登录后可继续已保存的进度。
 
-正式版本为 `brain-mri-external866-v8`。按最终纳入表顺序编号为 `QC-0001` 至 `QC-0866`，显示原 1,000 题中的行号。输入 `15` 或 `原16` 均可定位到第 15 题。也支持稳定 ID 和题干关键词。
+正式版本为 `brain-mri-external866-v8`。按最终纳入表顺序编号为 `QC-0001` 至 `QC-0866`，显示原 1,000 题中的行号。搜索范围限于本人分配，支持质控题号、带“原”字的上游序号、稳定 ID 和题干关键词。
+
+当前两名医生各评 433 题，每人 336 张切片。相同患者标识的题目都交给同一人。个人题单沿用全库题号，跳号正常。进度按个人题量计算，管理员仍能汇总全部 866 题。
 
 任务分布为序列识别 155、解剖结构识别 156、解剖功能理解 139、异常筛查 132、病灶定位 160、病灶特征描述 124。保留原图、双语题干、选项顺序及待评答案。老版本的进度分开保存。本次不混入其他题库或未入选的 134 道题。
 
@@ -11,7 +13,7 @@
 - 医生：账号（或邮箱）与密码登录 → 选择任务 → 查看影像和题目 → 保存草稿或提交 → 下次继续。提供密码修改、未保存提醒、图像缩放/亮度/大图、按题号搜索及本人评价 CSV 导出。
 - 医生仅需判断“参考答案是否正确”：**正确 / 错误 / 无法确定**。不再要求评价其他维度、填写建议答案或说明理由。中文题目和选项显示在英文上方。选择后点击“提交并下一题”，也可以保存草稿。
 - 管理员：网页“质检汇总 → 开通医生账号”可创建新医生，默认分配全部题目；后台脚本可调整六类任务中的任意组合。网页可查看医生进度、题目覆盖数、三种答案判断并导出全部 CSV / JSON。医生互相看不到评价，避免互相影响。
-- 修改已提交评价会增加版本并保留 `review_history`；不覆盖历史。提交状态按当前版本统计。需要双医生独立评审时，将同一题型同时分配给两人。
+- 修改已提交评价会增加版本并保留 `review_history`。当前两个题单无重叠，每题由一位医生负责。
 
 ## 架构与边界
 
@@ -19,7 +21,7 @@
 
 GitHub Pages 提供静态托管；跨设备账号和多人评价记录由 Supabase 保存，不能靠 GitHub Pages 本身完成。[GitHub Pages 文档](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)、[Supabase Auth 文档](https://supabase.com/docs/guides/auth)。账号通过服务端管理接口创建；服务端密钥不得进入浏览器。[createUser 文档](https://supabase.com/docs/reference/javascript/auth-admin-createuser)。图片使用私有 bucket 和行级权限策略。[Storage 权限文档](https://supabase.com/docs/guides/storage/security/access-control)。
 
-本版按“显示参考答案后质检”设计；不是独立盲测。任务权限按题型分配，暂未提供任意题号区间的分配页面。医生看到的是待评题库，不是经过临床验证的医学结论。
+本版显示参考答案，供医生质检。服务器同时校验题型和题目 ID。每条 `assignments.question_ids` 为该医生在该题库中的稳定 ID 清单，空数组不分配任何题，NULL 沿用题型范围内全量分配。管理员保留全库权限。旧网页如已打开，请刷新后再开始评审。
 
 ## 1. 本机启动
 
@@ -173,7 +175,7 @@ python3 tests/browser_check.py
 - 本次通过 Supabase 集成创建数据库迁移及 Edge Functions。`supabase/review-admin/index.ts` 为永久账号管理接口：校验真实登录会话与数据库管理员角色，仅能开通医生。
 - `scripts/cloud_bootstrap.ts`、`scripts/bootstrap_client.py` 是本次导入时使用的临时辅助工具。辅助入口绑定指定题库、令牌哈希及到期时间；验收后部署 `scripts/cloud_setup_disabled.ts`，使该入口始终返回 410。服务端密钥始终留在 Supabase 运行环境中，未下载到本机或前端。
 - 服务级“允许新用户注册”开关未通过本次集成修改；网页无自行注册入口。即使绕过界面注册，缺少管理员建立的有效 profile 和任务分配也无法读取题库。项目所有者可在 Supabase Authentication 中关闭该开关。当前用户名账号无需邮件确认回调。
-- 只读验收可执行 `python3 tests/balanced_backend_check.py --bundle .local/import-external866 --all-images --output audit/external866_backend_check.json`。浏览器验收通过临时账号验证，使用 `tests/answer_only_browser_check.py --count 866 --id-prefix QC- --qa-file .local/external866-qa.json --output audit/external866_browser_check.json`。按临时身份清理测试记录和账号，保留医生本人评价。
+- 分题后的只读验收可执行 `python3 tests/balanced_backend_check.py --bundle .local/import-external866 --assignment-plan .local/split866/assignment.json --all-images --output .local/split866/backend_verified.json`。清单在本地保存，按账号映射至稳定 ID 数组。浏览器写入测试只使用独立临时账号，测试结束后清理该账号及其测试记录。
 - 网站技术验收与医学质控分开。医学判断由医生本人填写。
 
 前端不需要、也不会复用之前 Selective Revision 的模型 API 密钥。
